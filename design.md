@@ -1,6 +1,6 @@
 # Future C&C (working title) - design draft
 
-A Generals-style RTS (base building, builder units, power, one resource, combined arms)
+A Generals-style RTS, skirmish only for now, (base building, builder units, power, one resource, combined arms)
 set in the future. **Everything here is a first proposal for Mat to accept, change or throw out.**
 
 ## Stack (copied from HumanZ, not yet confirmed for this project)
@@ -29,8 +29,15 @@ Generals has three asymmetric sides. Three possible future versions:
 2. **Dominion**: heavy mechs, plasma, mass armour, propaganda towers turned into "neural relays".
 3. **Swarm**: nanite scavengers. Buildings grow, units self-repair and burrow, cheap and numerous.
 
-## Open questions for Mat
-- Title, faction names and how many factions.
-- Generals-style general's powers / promotions, veterancy, superweapons?
-- Fog of war, enemy AI that builds and attacks, campaign or skirmish only?
-- Is 16 px per metre the right sprite scale for you?
+## Decisions (Mat, 2026-12-07)
+| Topic | Decision |
+|---|---|
+| Factions | Three. Names still open; the three themes above are still proposals |
+| General's powers / promotions, veterancy, superweapons | Yes, all three |
+| Fog of war | Yes |
+| Enemy AI | Yes, one that builds, harvests and attacks |
+| Modes | Skirmish only for now (no campaign) |
+| Sprite scale | 16 px per metre is fine for now |
+
+## Still open
+- Faction names, and whether the three themes above are the right ones.

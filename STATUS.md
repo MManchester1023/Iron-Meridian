@@ -1,11 +1,13 @@
 # Status: open items, most important first
 
-1. **Mat: look at the game** (`py build.py`, then open `out/index.html` through the "out" preview server) and judge the sprites, scale (16 px/m) and feel. Only eyes can check this.
-2. **Mat: decide factions and names** (design.md, "Open questions"). The faction design shapes every model after this.
-3. Enemy AI: today the enemy only defends where it stands. It needs to build, harvest and attack.
-4. Fog of war (sight values are already in the data).
-5. Hover tank turret turning on its own: the model already tags turret parts as a layer.
-6. Animations: walker legs, trooper walk, drone rotors (static poses today).
-7. Unit pathing for big units and crowds: units share tiles and only push apart.
-8. Building sell/repair, power-down, unit veterancy (Generals staples), only if Mat wants them.
-9. Git remote: no remote is set up, so nothing is pushed yet.
+1. **Enemy AI**: a skirmish opponent that builds, harvests, trains and attacks. Today the enemy only defends where it stands.
+2. **Fog of war**: the sight values are already in the data.
+3. **Mat: faction themes and names** (design.md). Three factions are confirmed. Their rosters can't be built until the themes are settled.
+4. **Veterancy**: units rank up from kills.
+5. **General's powers and promotions**: points earned in a match, spent on abilities.
+6. **Superweapons**: one per faction, with a countdown.
+7. Hover tank turret turning on its own: the model already tags turret parts as a layer.
+8. Animations: walker legs, trooper walk, drone rotors (static poses today).
+9. Pathing for big units and crowds: units share tiles and only push apart.
+10. Selling, repairing and powering down buildings, only if Mat wants them.
+11. Git remote: none is set up, so nothing is pushed yet.
