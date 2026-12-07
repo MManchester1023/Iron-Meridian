@@ -9,7 +9,6 @@
  "rocks": [[30, 50, 4, 2], [48, 28, 2, 4], [14, 44, 3, 2], [64, 34, 2, 3]],
  "start": [
   {"team": 0, "buildings": [{"type": "hq", "x": 10, "y": 10}], "units": [{"type": "drone", "x": 17, "y": 12}, {"type": "trooper", "x": 16, "y": 16}, {"type": "trooper", "x": 18, "y": 16}]},
-  {"team": 1, "buildings": [{"type": "hq", "x": 66, "y": 66}, {"type": "reactor", "x": 61, "y": 67}, {"type": "barracks", "x": 66, "y": 60}, {"type": "refinery", "x": 60, "y": 61}],
-   "units": [{"type": "trooper", "x": 58, "y": 58}, {"type": "trooper", "x": 60, "y": 57}, {"type": "trooper", "x": 57, "y": 60}, {"type": "hovertank", "x": 55, "y": 55}]}
+  {"team": 1, "buildings": [{"type": "hq", "x": 66, "y": 66}], "units": [{"type": "drone", "x": 63, "y": 67}, {"type": "trooper", "x": 63, "y": 63}, {"type": "trooper", "x": 61, "y": 63}]}
  ]
 }

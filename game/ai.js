@@ -1,0 +1,164 @@
+// ai.js - the skirmish opponent. Every ai.thinkEvery seconds it looks at its base and gives the
+// same orders a player could (FC.sim.order / produce): keep a drone, follow a build order (with a
+// reactor first whenever the next building would run power short), keep harvesters working, train
+// troopers and vehicles, defend the base, and send attack waves that grow each time.
+// Numbers live in data/ai.json. No cheats: it pays for everything and sees the whole map (no fog yet).
+FC.ai = (function () {
+  var S = FC.sim, G = FC.grid, U = FC.util;
+
+  function create(s, team) {
+    return { team: team, t: 0, step: 0, wave: 0, rally: null, attacking: [], lastCount: 0 };
+  }
+
+  function mine(s, team, pred) { return s.units.filter(function (u) { return u.team === team && pred(u); }); }
+  function myBuildings(s, team, type) { return s.buildings.filter(function (b) { return b.team === team && (!type || b.type === type); }); }
+
+  function step(s, ai, dt) {
+    if (s.over) return;
+    ai.t -= dt;
+    if (ai.t > 0) return;
+    var A = s.data.ai;
+    ai.t = A.thinkEvery;
+    var team = ai.team, D = s.data;
+    var hq = myBuildings(s, team, "hq")[0];
+    var base = hq || myBuildings(s, team)[0];
+    if (!base) return;
+    if (!ai.rally) ai.rally = rallyPoint(s, base);
+
+    // 1. a builder drone
+    var drones = mine(s, team, function (u) { return D.units[u.type].builder; });
+    var queued = function (type) { return myBuildings(s, team).reduce(function (n, b) { return n + b.queue.filter(function (q) { return q.type === type; }).length; }, 0); };
+    if (!drones.length && hq && hq.built >= 1 && !queued("drone")) S.produce(s, hq.id, "drone");
+
+    // 2. construction: finish anything unfinished, else the next item of the build order
+    var drone = drones.find(function (u) { return u.order.type === "idle" || u.order.type === "move"; });
+    var next = nextBuilding(s, ai);
+    var unfinished = myBuildings(s, team).find(function (b) { return b.built < 1; });
+    if (drone && unfinished) S.order(s, [drone.id], { type: "construct", target: unfinished.id });
+    else if (drone) {
+      if (next && !S.blocker(s, team, "building", next)) {
+        var spot = place(s, ai, base, next);
+        if (spot) S.order(s, [drone.id], { type: "build", building: next, tx: spot.tx, ty: spot.ty });
+      }
+    }
+
+    // 3. production: harvesters first, then army, saving up for the next building first
+    var reserve = A.creditReserve + (next && !unfinished ? D.buildings[next].cost : 0);
+    var refineries = myBuildings(s, team, "refinery").filter(function (b) { return b.built >= 1; }).length;
+    var harvesters = mine(s, team, function (u) { return D.units[u.type].harvester; }).length + queued("harvester");
+    myBuildings(s, team).forEach(function (b) {
+      if (b.built < 1 || b.queue.length >= A.maxQueue) return;
+      var can = D.buildings[b.type].produces || [];
+      if (can.indexOf("harvester") >= 0 && harvesters < refineries * A.harvestersPerRefinery) {
+        if (S.produce(s, b.id, "harvester")) harvesters++;
+        return;
+      }
+      if (s.teams[team].credits < reserve + 200) return;
+      var pick = null;
+      if (can.indexOf("trooper") >= 0) pick = "trooper";
+      else if (can.indexOf("hovertank") >= 0) pick = mixPick(A.factoryMix, ai.step++);
+      if (pick) { S.produce(s, b.id, pick); b.rally = { x: ai.rally.x, y: ai.rally.y }; }
+    });
+    // harvesters that stopped (e.g. no crystals near) get pointed at crystals again
+    mine(s, team, function (u) { return D.units[u.type].harvester && u.order.type === "idle"; })
+      .forEach(function (u) { S.order(s, [u.id], { type: "harvest", crystal: null }); });
+
+    // 4. defence: enemies near any of our buildings pull in the home army
+    var army = mine(s, team, function (u) { return D.units[u.type].weapon; });
+    ai.attacking = ai.attacking.filter(function (id) { return S.byId(s, id); });
+    var home = army.filter(function (u) { return ai.attacking.indexOf(u.id) < 0; });
+    var threat = intruder(s, team, A.defendRadius);
+    if (threat) {
+      S.order(s, home.filter(function (u) { return u.order.type !== "attack"; }).map(function (u) { return u.id; }), { type: "attack", target: threat.id });
+      return;
+    }
+    // idle home units wait at the rally point
+    var stray = home.filter(function (u) { return u.order.type === "idle" && U.dist(u.x, u.y, ai.rally.x, ai.rally.y) > 8; });
+    if (stray.length) S.order(s, stray.map(function (u) { return u.id; }), { type: "move", x: ai.rally.x, y: ai.rally.y });
+
+    // 5. attack waves
+    var size = Math.min(A.waveMax, A.waveSize + ai.wave * A.waveGrow);
+    if (s.time >= A.firstWaveAt && home.length >= size) {
+      var target = enemyTarget(s, team, base);
+      if (target) {
+        var ids = home.map(function (u) { return u.id; });
+        S.order(s, ids, { type: "attackMove", x: target.x, y: target.y });
+        ai.attacking = ai.attacking.concat(ids);
+        ai.wave++;
+      }
+    }
+    // wave units that finished their attack-move with nothing left there go for the next target
+    var done = ai.attacking.map(function (id) { return S.byId(s, id); }).filter(function (u) { return u && u.order.type === "idle"; });
+    if (done.length) { var t2 = enemyTarget(s, team, done[0]); if (t2) S.order(s, done.map(function (u) { return u.id; }), { type: "attackMove", x: t2.x, y: t2.y }); }
+  }
+
+  // Next building to put up: the build order item not yet covered, but a reactor first if that
+  // building would leave power short. After the list: a reactor whenever power runs short.
+  function nextBuilding(s, ai) {
+    var D = s.data, team = ai.team, A = D.ai, have = {};
+    myBuildings(s, team).forEach(function (b) { have[b.type] = (have[b.type] || 0) + 1; });
+    var need = {}, next = null;
+    for (var i = 0; i < A.buildOrder.length; i++) {
+      var k = A.buildOrder[i]; need[k] = (need[k] || 0) + 1;
+      if ((have[k] || 0) < need[k]) { next = k; break; }
+    }
+    var t = s.teams[team], p = next ? D.buildings[next].power || 0 : 0;
+    if (t.powerUse - Math.min(p, 0) > t.powerGen) return "reactor";
+    return next;
+  }
+
+  // Deterministic search outward from the base for a free spot with a gap of free tiles around it.
+  // Refineries prefer the spot nearest a crystal.
+  function place(s, ai, base, type) {
+    var D = s.data, n = D.buildings[type].size, gap = D.ai.buildingGap, g = s.grid;
+    var cx = Math.floor(base.x / g.T), cy = Math.floor(base.y / g.T), best = null, bestScore = Infinity;
+    var crystals = s.crystals.filter(function (c) { return c.amount > 0; });
+    for (var r = 1; r <= D.ai.baseRadiusTiles; r++) {
+      for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        var tx = cx + dx - (n >> 1), ty = cy + dy - (n >> 1);
+        if (tx - gap < 0 || ty - gap < 0 || tx + n + gap > g.w || ty + n + gap > g.h) continue;
+        if (!G.areaFree(g, tx - gap, ty - gap, n + 2 * gap, n + 2 * gap) || !S.canPlace(s, type, tx, ty)) continue;
+        if (type !== "refinery") return { tx: tx, ty: ty };
+        var x = (tx + n / 2) * g.T, y = (ty + n / 2) * g.T, score = Infinity;
+        crystals.forEach(function (c) { score = Math.min(score, U.dist(x, y, c.x, c.y)); });
+        if (score < bestScore) { bestScore = score; best = { tx: tx, ty: ty }; }
+      }
+    }
+    return best;
+  }
+
+  // Where the home army waits: a third of the way from the base toward the map centre.
+  function rallyPoint(s, base) {
+    var g = s.grid, mx = g.w * g.T / 2, my = g.h * g.T / 2;
+    var p = { x: base.x + (mx - base.x) / 3, y: base.y + (my - base.y) / 3 }, t = G.tileOf(g, p.x, p.y), f = G.nearestFree(g, t.tx, t.ty, 10);
+    return f ? G.centre(g, f.tx, f.ty) : p;
+  }
+
+  function intruder(s, team, radius) {
+    var mineB = myBuildings(s, team), best = null, bd = radius;
+    s.units.forEach(function (u) {
+      if (u.team === team) return;
+      mineB.forEach(function (b) { var d = S.edgeDist(s, u.x, u.y, b); if (d < bd) { bd = d; best = u; } });
+    });
+    return best;
+  }
+
+  // The enemy building nearest to `from` (units if no buildings are left).
+  function enemyTarget(s, team, from) {
+    var list = s.buildings.filter(function (b) { return b.team !== team; });
+    if (!list.length) list = s.units.filter(function (u) { return u.team !== team; });
+    var best = null, bd = Infinity;
+    list.forEach(function (e) { var d = U.dist(from.x, from.y, e.x, e.y); if (d < bd) { bd = d; best = e; } });
+    return best;
+  }
+
+  // Weighted round robin over {type: weight}, deterministic by counter.
+  function mixPick(mix, k) {
+    var seq = [];
+    Object.keys(mix).forEach(function (t) { for (var i = 0; i < mix[t]; i++) seq.push(t); });
+    return seq[k % seq.length];
+  }
+
+  return { create: create, step: step, nextBuilding: nextBuilding, place: place };
+})();

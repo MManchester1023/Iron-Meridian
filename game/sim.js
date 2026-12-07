@@ -87,12 +87,13 @@ FC.sim = (function () {
   // ---- orders (from the player's input or an AI) ----
   function order(s, ids, cmd) {
     var us = ids.map(function (id) { return byId(s, id); }).filter(function (u) { return u && u.kind === "unit"; });
-    if (cmd.type === "move") {
+    if (cmd.type === "move" || cmd.type === "attackMove") {
       // spread the group on a small grid around the target so they do not pile onto one point
       var n = us.length, side = Math.ceil(Math.sqrt(n)), gap = 2.2;
       us.forEach(function (u, i) {
         var ox = (i % side - (side - 1) / 2) * gap, oy = (Math.floor(i / side) - (side - 1) / 2) * gap;
-        moveTo(s, u, cmd.x + ox, cmd.y + oy); u.order = { type: "move" };
+        moveTo(s, u, cmd.x + ox, cmd.y + oy);
+        u.order = cmd.type === "move" || !s.data.units[u.type].weapon ? { type: "move" } : { type: "attackMove", x: cmd.x + ox, y: cmd.y + oy, pathed: true };
       });
     } else if (cmd.type === "attack") {
       var t = byId(s, cmd.target);
@@ -163,7 +164,7 @@ FC.sim = (function () {
     q.progress += dt / d.buildTime * (lowPower(s, b.team) ? s.data.tuning.lowPowerSpeed : 1);
     if (q.progress < 1) return;
     var u = spawnNear(s, b, q.type);
-    if (u) { b.queue.shift(); if (b.rally) { moveTo(s, u, b.rally.x, b.rally.y); u.order = { type: "move" }; } }
+    if (u) { b.queue.shift(); if (b.rally && !s.data.units[q.type].harvester) { moveTo(s, u, b.rally.x, b.rally.y); u.order = { type: "move" }; } }
   }
 
   // Put a new unit on a free tile just outside the building's front (+x side, where the doors are).
@@ -181,7 +182,9 @@ FC.sim = (function () {
     u.cooldown = Math.max(0, u.cooldown - dt);
     if (o.type === "attack") {
       var t = byId(s, o.target);
-      if (!t || t.hp <= 0 || (o.auto && edgeDist(s, u.x, u.y, t) > d.sight * 1.5)) { u.order = { type: "idle" }; u.path = []; return; }
+      if (!t || t.hp <= 0 || (o.auto && edgeDist(s, u.x, u.y, t) > d.sight * 1.5)) {
+        u.order = o.then || { type: "idle" }; u.order.pathed = false; u.path = []; return;   // attack-move resumes
+      }
       if (edgeDist(s, u.x, u.y, t) <= d.weapon.range) { u.path = []; fire(s, u, t, dt); return; }
       u.repath = (u.repath || 0) - dt;
       if (!u.path.length || u.repath <= 0) { moveTo(s, u, t.x, t.y); u.repath = 1; }
@@ -205,12 +208,20 @@ FC.sim = (function () {
     }
     if (o.type === "harvest") { harvest(s, u, dt); return; }
     if (o.type === "move") { if (!follow(s, u, dt)) u.order = { type: "idle" }; return; }
-    // idle: armed units take on the nearest enemy they can see
-    if (d.weapon) {
-      var best = null, bd2 = d.sight;
-      enemies(s, u.team).forEach(function (e) { var k = edgeDist(s, u.x, u.y, e); if (k < bd2) { bd2 = k; best = e; } });
-      if (best) u.order = { type: "attack", target: best.id, auto: true };
+    // idle or attack-moving: armed units take on the nearest enemy they can see
+    var seen = d.weapon ? spot(s, u) : null;
+    if (seen) { u.order = { type: "attack", target: seen.id, auto: true, then: o.type === "attackMove" ? o : null }; u.path = []; return; }
+    if (o.type === "attackMove") {
+      if (!o.pathed) { moveTo(s, u, o.x, o.y); o.pathed = true; }
+      if (!follow(s, u, dt)) u.order = { type: "idle" };
     }
+  }
+
+  // Nearest enemy within the unit's sight (null if none).
+  function spot(s, u) {
+    var best = null, bd = s.data.units[u.type].sight;
+    enemies(s, u.team).forEach(function (e) { var k = edgeDist(s, u.x, u.y, e); if (k < bd) { bd = k; best = e; } });
+    return best;
   }
 
   function onBuilt(s, b) {
@@ -329,5 +340,5 @@ FC.sim = (function () {
   }
 
   return { newGame: newGame, addUnit: addUnit, addBuilding: addBuilding, canPlace: canPlace, byId: byId, blocker: blocker,
-           order: order, produce: produce, cancel: cancel, step: step, lowPower: lowPower, edgeDist: edgeDist, hasBuilt: hasBuilt };
+           order: order, produce: produce, spot: spot, updatePower: updatePower, cancel: cancel, step: step, lowPower: lowPower, edgeDist: edgeDist, hasBuilt: hasBuilt };
 })();

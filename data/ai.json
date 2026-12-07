@@ -1,0 +1,16 @@
+{
+ "_note": "Enemy AI starting values, all guesses until a playtest. Times in seconds, distances in metres.",
+ "thinkEvery": 1.0,
+ "buildOrder": ["reactor", "barracks", "refinery", "reactor", "factory", "barracks", "reactor", "refinery", "reactor"],
+ "buildingGap": 1,
+ "baseRadiusTiles": 16,
+ "harvestersPerRefinery": 2,
+ "creditReserve": 300,
+ "maxQueue": 2,
+ "factoryMix": {"hovertank": 3, "walker": 1},
+ "firstWaveAt": 240,
+ "waveSize": 6,
+ "waveGrow": 2,
+ "waveMax": 16,
+ "defendRadius": 28
+}
