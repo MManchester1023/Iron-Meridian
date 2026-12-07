@@ -2,7 +2,7 @@
 // explored (seen before: terrain shows, dimmed) or visible (inside the sight of one of the team's
 // units or finished-or-not buildings right now). Enemy units show only on visible tiles; enemy
 // buildings seen once stay on the map as a remembered "ghost" until the tile is seen again empty.
-// The enemy AI does not use fog yet (it still knows the whole map).
+// The enemy AI obeys it too (see ai.js).
 FC.fog = (function () {
   var G = FC.grid;
   var EVERY = 0.1;                                  // seconds between updates

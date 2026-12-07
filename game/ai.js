@@ -2,7 +2,10 @@
 // same orders a player could (FC.sim.order / produce): keep a drone, follow a build order (with a
 // reactor first whenever the next building would run power short), keep harvesters working, train
 // troopers and vehicles, defend the base, and send attack waves that grow each time.
-// Numbers live in data/ai.json. No cheats: it pays for everything and sees the whole map (no fog yet).
+// Numbers live in data/ai.json. No cheats: it pays for everything and obeys fog of war (fog.js):
+// it reacts only to enemies it can see, attacks buildings it has seen (live or remembered), and
+// with nothing known sends waves to the enemy start positions (public in a skirmish), then to the
+// nearest ground it has never seen.
 FC.ai = (function () {
   var S = FC.sim, G = FC.grid, U = FC.util;
 
@@ -112,7 +115,7 @@ FC.ai = (function () {
   function place(s, ai, base, type) {
     var D = s.data, n = D.buildings[type].size, gap = D.ai.buildingGap, g = s.grid;
     var cx = Math.floor(base.x / g.T), cy = Math.floor(base.y / g.T), best = null, bestScore = Infinity;
-    var crystals = s.crystals.filter(function (c) { return c.amount > 0; });
+    var crystals = s.crystals.filter(function (c) { return c.amount > 0 && sees(s, ai.team, c); });
     for (var r = 1; r <= D.ai.baseRadiusTiles; r++) {
       for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
@@ -138,19 +141,40 @@ FC.ai = (function () {
   function intruder(s, team, radius) {
     var mineB = myBuildings(s, team), best = null, bd = radius;
     s.units.forEach(function (u) {
-      if (u.team === team) return;
+      if (u.team === team || !sees(s, team, u)) return;
       mineB.forEach(function (b) { var d = S.edgeDist(s, u.x, u.y, b); if (d < bd) { bd = d; best = u; } });
     });
     return best;
   }
 
   // The enemy building nearest to `from` (units if no buildings are left).
+  // What to attack: the nearest enemy building it can see or remembers, else a visible enemy unit,
+  // else an enemy start position it has not seen yet, else the nearest never-seen tile (a point).
   function enemyTarget(s, team, from) {
-    var list = s.buildings.filter(function (b) { return b.team !== team; });
-    if (!list.length) list = s.units.filter(function (u) { return u.team !== team; });
+    var list = s.buildings.filter(function (b) { return b.team !== team && sees(s, team, b); });
+    if (FC.fog && s.vision) list = list.concat(FC.fog.ghosts(s, team));
+    if (!list.length) list = s.units.filter(function (u) { return u.team !== team && sees(s, team, u); });
+    if (!list.length) list = scoutPoints(s, team);
     var best = null, bd = Infinity;
     list.forEach(function (e) { var d = U.dist(from.x, from.y, e.x, e.y); if (d < bd) { bd = d; best = e; } });
     return best;
+  }
+
+  function sees(s, team, e) { return !FC.fog || !s.vision || FC.fog.sees(s, team, e); }
+
+  // Enemy start spots not yet explored; failing that, every never-seen tile (thinned to every 4th).
+  function scoutPoints(s, team) {
+    if (!FC.fog || !s.vision) return [];
+    var g = s.grid, T = g.T, out = [];
+    s.data.map.start.forEach(function (st) {
+      if (st.team === team || !st.buildings.length) return;
+      var b = st.buildings[0], n = s.data.buildings[b.type].size, x = (b.x + n / 2) * T, y = (b.y + n / 2) * T;
+      if (!FC.fog.seenAt(s, team, x, y)) out.push({ x: x, y: y });
+    });
+    if (out.length) return out;
+    for (var ty = 1; ty < g.h; ty += 4) for (var tx = 1; tx < g.w; tx += 4)
+      if (FC.fog.tileState(s, team, tx, ty) === 0 && G.walkable(g, tx, ty)) out.push(G.centre(g, tx, ty));
+    return out;
   }
 
   // Weighted round robin over {type: weight}, deterministic by counter.
