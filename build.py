@@ -33,7 +33,7 @@ CFLAGS = ["-O2", "-Wall", "-Wextra"]
 # d * 11.25 degrees counter-clockwise from screen-right on the ground plane (8 = away from camera).
 
 # Game JS, concatenated in this order (later files use earlier ones through the FC namespace).
-GAME_JS = ["util.js", "grid.js", "path.js", "sim.js", "ai.js", "render.js", "ui.js", "main.js"]
+GAME_JS = ["util.js", "grid.js", "path.js", "sim.js", "fog.js", "ai.js", "render.js", "ui.js", "main.js"]
 
 
 def compile_rt():

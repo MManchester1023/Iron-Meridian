@@ -42,9 +42,7 @@ FC.ui = (function () {
       var b = R.bounds(view, e);
       if (b && sx >= b.x && sx < b.x + b.w && sy >= b.y && sy < b.y + b.h && b.gy + bias > by) { by = b.gy + bias; best = e; }
     }
-    state.crystals.forEach(function (c) { test(c, -2000); });
-    state.buildings.forEach(function (b) { test(b, -1000); });
-    state.units.forEach(function (u) { test(u, 0); });
+    R.visibleThings(state).forEach(function (e) { test(e, e.kind === "unit" ? 0 : e.kind === "building" ? -1000 : -2000); });
     return best;
   }
 
@@ -175,7 +173,7 @@ FC.ui = (function () {
   function update(dt) {
     scroll(dt);
     // drop selections of things that died
-    Object.keys(ui.selected).forEach(function (id) { if (!S.byId(state, +id)) delete ui.selected[id]; });
+    Object.keys(ui.selected).forEach(function (id) { var e = S.byId(state, +id); if (!e || !R.seen(state, e)) delete ui.selected[id]; });
     if (ui.placing && !selectedUnits().some(function (id) { return D.units[S.byId(state, id).type].builder; })) ui.placing = null;
     refreshPanel(false);
     var t = state.teams[TEAM], low = S.lowPower(state, TEAM);

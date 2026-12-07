@@ -24,6 +24,7 @@ FC.sim = (function () {
       st.units.forEach(function (u) { var c = G.centre(s.grid, u.x, u.y); addUnit(s, u.type, st.team, c.x, c.y); });
     });
     updatePower(s);
+    if (FC.fog) FC.fog.init(s);
     return s;
   }
 
@@ -156,6 +157,7 @@ FC.sim = (function () {
     stepShots(s, dt);
     s.effects = s.effects.filter(function (e) { e.t += dt; return e.t < e.life; });
     cleanup(s);
+    if (FC.fog) FC.fog.update(s, dt);
   }
 
   function stepBuilding(s, b, dt) {

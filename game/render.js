@@ -5,6 +5,40 @@ FC.render = (function () {
   var U = FC.util, G = FC.grid;
   var D, ppm, sinE, cosE, pages = [], ground = null;
   var TEAM_COL = ["#5ab4ff", "#ff7a4a"];
+  var PLAYER = 0, fogCanvas = null;
+
+  // What the player may see: own things, enemies in view, explored crystals, remembered buildings.
+  function seen(s, e) { return !FC.fog || FC.fog.sees(s, PLAYER, e); }
+  function inView(s, x, y) { return !FC.fog || FC.fog.visibleAt(s, PLAYER, x, y); }
+  function visibleThings(s) {
+    var out = [];
+    s.crystals.forEach(function (c) { if (seen(s, c)) out.push(c); });
+    s.buildings.forEach(function (b) { if (seen(s, b)) out.push(b); });
+    if (FC.fog) FC.fog.ghosts(s, PLAYER).forEach(function (g) { out.push(g); });
+    s.units.forEach(function (u) { if (seen(s, u)) out.push(u); });
+    return out;
+  }
+
+  // One pixel per tile: clear where visible, dim where explored, black where never seen. Drawn
+  // scaled up with smoothing over the map, which softens the edges.
+  function fogImage(s) {
+    var g = s.grid;
+    if (!fogCanvas) { fogCanvas = document.createElement("canvas"); fogCanvas.width = g.w; fogCanvas.height = g.h; }
+    var fx = fogCanvas.getContext("2d"), img = fx.createImageData(g.w, g.h), d = img.data;
+    for (var ty = 0; ty < g.h; ty++) for (var tx = 0; tx < g.w; tx++) {
+      var st = FC.fog.tileState(s, PLAYER, tx, ty), i = ((g.h - 1 - ty) * g.w + tx) * 4;
+      d[i] = 6; d[i + 1] = 7; d[i + 2] = 10; d[i + 3] = st === 2 ? 0 : st === 1 ? 140 : 255;
+    }
+    fx.putImageData(img, 0, 0);
+    return fogCanvas;
+  }
+  function drawFog(ctx, view, s) {
+    if (!FC.fog || !s.vision) return;
+    var g = s.grid, a = toScreen(view, 0, g.h * g.T), b = toScreen(view, g.w * g.T, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(fogImage(s), a.x, a.y, b.x - a.x, b.y - a.y);
+    ctx.imageSmoothingEnabled = false;
+  }
 
   function init(data, images) {
     D = data; ppm = data.ppm; sinE = Math.sin(data.elevationDeg * Math.PI / 180); cosE = Math.cos(data.elevationDeg * Math.PI / 180);
@@ -92,17 +126,14 @@ FC.render = (function () {
     var sel = ui.selected;
     // building footprints and rally points
     s.buildings.forEach(function (b) {
-      if (!sel[b.id]) return;
+      if (!sel[b.id] || !seen(s, b)) return;
       ring(ctx, view, b, TEAM_COL[b.team]);
       if (b.rally) { var a = toScreen(view, b.x, b.y), r = toScreen(view, b.rally.x, b.rally.y);
         ctx.strokeStyle = "rgba(120,220,255,.6)"; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(r.x, r.y); ctx.stroke(); ctx.setLineDash([]); }
     });
-    s.units.forEach(function (u) { if (sel[u.id]) ring(ctx, view, u, "#8dff8a"); });
+    s.units.forEach(function (u) { if (sel[u.id] && seen(s, u)) ring(ctx, view, u, u.team === PLAYER ? "#8dff8a" : "#ff8a6a"); });
     // sprites, back to front (smaller screen y first)
-    var list = [];
-    s.crystals.forEach(function (c) { list.push(c); });
-    s.buildings.forEach(function (b) { list.push(b); });
-    s.units.forEach(function (u) { list.push(u); });
+    var list = visibleThings(s);
     list.forEach(function (e) { e._sy = toScreen(view, e.x, e.y).y; });
     list.sort(function (a, b) { return a._sy - b._sy || a.id - b.id; });
     var margin = 300, bars = [];
@@ -113,16 +144,18 @@ FC.render = (function () {
       if (e.kind === "unit") b = drawSprite(ctx, e.type + "_t" + e.team, U.dirIndex(e.facing), p.x, p.y);
       else if (e.kind === "building") b = drawSprite(ctx, e.type + "_t" + e.team, 0, p.x, p.y, e.built < 1 ? Math.max(.05, e.built) : undefined);
       else { ctx.globalAlpha = .45 + .55 * U.clamp(e.amount / D.tuning.crystalPerCluster, 0, 1); b = drawSprite(ctx, "crystal" + e.variant, 0, p.x, p.y); ctx.globalAlpha = 1; }
-      if (b && e.kind !== undefined && (sel[e.id] || (e.hp !== undefined && e.hp < e.maxHp))) bars.push([e, b]);
+      if (b && e.kind !== undefined && !e.ghost && (sel[e.id] || (e.hp !== undefined && e.hp < e.maxHp))) bars.push([e, b]);
     });
     // shots and effects
     s.shots.forEach(function (p) {
+      if (!inView(s, p.x, p.y)) return;
       var a = toScreen(view, p.x, p.y, 1.2);
       ctx.fillStyle = p.team === 0 ? "#bff0ff" : "#ffd2a0"; ctx.beginPath(); ctx.arc(a.x, a.y, 3, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fillRect(a.x - 1, a.y - 1, 2, 2);
     });
     s.effects.forEach(function (e) {
       var k = e.t / e.life;
+      if (!inView(s, e.x, e.y) && !(e.kind === "beam" && inView(s, e.tx, e.ty))) return;
       if (e.kind === "beam") {
         var a = toScreen(view, e.x, e.y, 1.2), b = toScreen(view, e.tx, e.ty, 1);
         ctx.strokeStyle = (e.team === 0 ? "rgba(140,230,255," : "rgba(255,170,90,") + (1 - k) + ")"; ctx.lineWidth = 2;
@@ -138,6 +171,7 @@ FC.render = (function () {
       }
     });
     ctx.lineWidth = 1;
+    drawFog(ctx, view, s);
     bars.forEach(function (q) { hpBar(ctx, view, q[0], q[1]); });
     // build placement ghost
     if (ui.placing && ui.mouseWorld) {
@@ -170,12 +204,15 @@ FC.render = (function () {
     for (var ty = 0; ty < g.h; ty++) for (var tx = 0; tx < g.w; tx++) if (G.at(g, tx, ty) === G.ROCK) {
       ctx.fillStyle = "#6c675e"; ctx.fillRect(tx * k, (g.h - 1 - ty) * k, Math.ceil(k), Math.ceil(k)); }
     var T = g.T;
-    ctx.fillStyle = "#56e0c2"; s.crystals.forEach(function (c) { ctx.fillRect(c.x / T * k - 1, (g.h - c.y / T) * k - 1, 2, 2); });
-    s.buildings.forEach(function (b) { ctx.fillStyle = TEAM_COL[b.team]; ctx.fillRect(b.tx * k, (g.h - b.ty - b.size) * k, b.size * k, b.size * k); });
-    s.units.forEach(function (u) { ctx.fillStyle = TEAM_COL[u.team]; ctx.fillRect(u.x / T * k - 1, (g.h - u.y / T) * k - 1, 3, 3); });
+    visibleThings(s).forEach(function (e) {
+      if (e.kind === "building") { ctx.fillStyle = TEAM_COL[e.team]; ctx.fillRect(e.tx * k, (g.h - e.ty - e.size) * k, e.size * k, e.size * k); }
+      else if (e.kind === "unit") { ctx.fillStyle = TEAM_COL[e.team]; ctx.fillRect(e.x / T * k - 1, (g.h - e.y / T) * k - 1, 3, 3); }
+      else { ctx.fillStyle = "#56e0c2"; ctx.fillRect(e.x / T * k - 1, (g.h - e.y / T) * k - 1, 2, 2); }
+    });
+    if (FC.fog && s.vision) { ctx.imageSmoothingEnabled = false; ctx.drawImage(fogImage(s), 0, 0, g.w * k, g.h * k); }
     var a = toWorld(view, 0, 0), b = toWorld(view, view.w, view.h);
     ctx.strokeStyle = "#fff"; ctx.strokeRect(a.x / T * k, (g.h - a.y / T) * k, (b.x - a.x) / T * k, (a.y - b.y) / T * k);
   }
 
-  return { init: init, draw: draw, toScreen: toScreen, toWorld: toWorld, bounds: bounds, placeTile: placeTile, minimap: minimap, TEAM_COL: TEAM_COL };
+  return { init: init, draw: draw, toScreen: toScreen, toWorld: toWorld, bounds: bounds, placeTile: placeTile, minimap: minimap, TEAM_COL: TEAM_COL, visibleThings: visibleThings, seen: seen };
 })();

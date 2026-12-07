@@ -40,5 +40,5 @@
   // for scripted browser checks
   FC.debug = { state: state, view: view, ui: FC.ui, ai: enemy, step: function (n) { for (var i = 0; i < (n || 1); i++) { FC.ai.step(state, enemy, STEP); FC.sim.step(state, STEP); } },
                draw: function () { FC.render.draw(ctx, view, state, FC.ui.state); return true; }, frameMs: function () { return frameMs; },
-               pause: function (p) { paused = p; } };
+               pause: function (p) { paused = p; }, reveal: function () { FC.fog.revealAll(state, 0); } };
 })();

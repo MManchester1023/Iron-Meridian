@@ -39,5 +39,8 @@ Generals has three asymmetric sides. Three possible future versions:
 | Modes | Skirmish only for now (no campaign) |
 | Sprite scale | 16 px per metre is fine for now |
 
+## Reference
+- `units.md` (Mat): the USA-style roster (units, abilities, upgrades) to give future twists to. Read it before designing faction rosters.
+
 ## Still open
 - Faction names, and whether the three themes above are the right ones.
