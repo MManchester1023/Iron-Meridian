@@ -1,0 +1,181 @@
+// render.js - draws the state on a 2D canvas. Camera: orthographic, 35 degrees down, so a ground
+// point (x, y) lands at screen ((x - cam.x) * ppm, -(y - cam.y) * ppm * sin(35)) from the centre,
+// the same projection rt.c renders sprites with.
+FC.render = (function () {
+  var U = FC.util, G = FC.grid;
+  var D, ppm, sinE, cosE, pages = [], ground = null;
+  var TEAM_COL = ["#5ab4ff", "#ff7a4a"];
+
+  function init(data, images) {
+    D = data; ppm = data.ppm; sinE = Math.sin(data.elevationDeg * Math.PI / 180); cosE = Math.cos(data.elevationDeg * Math.PI / 180);
+    pages = images;
+  }
+
+  function toScreen(view, x, y, z) {
+    return { x: (x - view.cam.x) * ppm + view.w / 2, y: -(y - view.cam.y) * ppm * sinE - (z || 0) * ppm * cosE + view.h / 2 };
+  }
+  function toWorld(view, sx, sy) {
+    return { x: (sx - view.w / 2) / ppm + view.cam.x, y: -(sy - view.h / 2) / (ppm * sinE) + view.cam.y };
+  }
+
+  // The terrain, drawn once into its own canvas: dusty ground with noise patches and raised rock blocks.
+  function buildGround(s) {
+    var g = s.grid, T = g.T, W = Math.ceil(g.w * T * ppm), H = Math.ceil(g.h * T * ppm * sinE) + 40;
+    var c = document.createElement("canvas"); c.width = W; c.height = H;
+    var x = c.getContext("2d"), rnd = U.rng(D.map.seed || 1);
+    x.fillStyle = "#4a4638"; x.fillRect(0, 0, W, H);
+    for (var i = 0; i < 2600; i++) {               // dust and scorch patches
+      var px = rnd() * W, py = rnd() * H, r = 4 + rnd() * 26, k = rnd();
+      x.fillStyle = k < .4 ? "rgba(90,84,66,.35)" : k < .7 ? "rgba(52,50,44,.35)" : k < .9 ? "rgba(110,100,76,.25)" : "rgba(30,34,36,.3)";
+      x.beginPath(); x.ellipse(px, py, r, r * sinE, 0, 0, Math.PI * 2); x.fill();
+    }
+    var th = T * ppm * sinE, tw = T * ppm, rh = 1.6 * ppm * cosE;
+    for (var ty = g.h - 1; ty >= 0; ty--) for (var tx = 0; tx < g.w; tx++) {   // back rows first
+      if (G.at(g, tx, ty) !== G.ROCK) continue;
+      var sx = tx * tw, sy = (g.h - 1 - ty) * th + 20;
+      x.fillStyle = "#57534c"; x.fillRect(sx, sy + th - rh, tw, rh + 1);       // front face
+      x.fillStyle = "#7d776c"; x.fillRect(sx, sy - rh, tw, th + 1);            // top
+      x.fillStyle = "rgba(0,0,0,.18)"; if (rnd() < .5) x.fillRect(sx + rnd() * tw * .6, sy - rh + rnd() * th * .6, tw * .3, th * .3);
+    }
+    ground = { canvas: c, oy: 20 };
+  }
+
+  function drawGround(ctx, view, s) {
+    if (!ground) buildGround(s);
+    var g = s.grid, o = toScreen(view, 0, g.h * g.T);       // top-left of the map in screen space
+    ctx.drawImage(ground.canvas, Math.round(o.x), Math.round(o.y - ground.oy));
+  }
+
+  function cell(name, dir) {
+    var sh = D.atlas.sheets[name]; if (!sh) return null;
+    return sh.cells[0][sh.ndir === 1 ? 0 : dir];
+  }
+  function drawSprite(ctx, name, dir, sx, sy, clipFrac) {
+    var c = cell(name, dir); if (!c) return null;
+    var img = pages[c[0]], dx = Math.round(sx + c[5]), dy = Math.round(sy + c[6]);
+    if (clipFrac === undefined) ctx.drawImage(img, c[1], c[2], c[3], c[4], dx, dy, c[3], c[4]);
+    else {                                          // under construction: rises from the ground
+      var hh = Math.max(1, Math.round(c[4] * clipFrac));
+      ctx.globalAlpha = .28; ctx.drawImage(img, c[1], c[2], c[3], c[4], dx, dy, c[3], c[4]); ctx.globalAlpha = 1;
+      ctx.drawImage(img, c[1], c[2] + c[4] - hh, c[3], hh, dx, dy + c[4] - hh, c[3], hh);
+    }
+    return { x: dx, y: dy, w: c[3], h: c[4] };
+  }
+
+  // Screen rectangle of an entity's sprite (for click picking).
+  function bounds(view, e) {
+    var p = toScreen(view, e.x, e.y), c;
+    if (e.kind === "unit") c = cell(e.type + "_t" + e.team, U.dirIndex(e.facing));
+    else if (e.kind === "building") c = cell(e.type + "_t" + e.team, 0);
+    else c = cell("crystal" + e.variant, 0);
+    return c ? { x: p.x + c[5], y: p.y + c[6], w: c[3], h: c[4], gy: p.y } : null;
+  }
+
+  function ring(ctx, view, e, col) {
+    var p = toScreen(view, e.x, e.y), r;
+    r = e.kind === "building" ? e.size * D.tuning.tile * .72 : D.units[e.type].radius + .3;
+    ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, r * ppm, r * ppm * sinE, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  function hpBar(ctx, view, e, b) {
+    var f = U.clamp(e.hp / e.maxHp, 0, 1), w = e.kind === "building" ? 48 : 22, x = Math.round(b.x + b.w / 2 - w / 2), y = Math.round(b.y - 6);
+    ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(x - 1, y - 1, w + 2, 5);
+    ctx.fillStyle = f > .6 ? "#5fe36a" : f > .3 ? "#f2d04a" : "#ff5a4a"; ctx.fillRect(x, y, Math.round(w * f), 3);
+    if (e.kind === "building" && e.built < 1) { ctx.fillStyle = "#7fd8ff"; ctx.fillRect(x, y + 4, Math.round(w * e.built), 2); }
+  }
+
+  function draw(ctx, view, s, ui) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = "#15161a"; ctx.fillRect(0, 0, view.w, view.h);
+    drawGround(ctx, view, s);
+    var sel = ui.selected;
+    // building footprints and rally points
+    s.buildings.forEach(function (b) {
+      if (!sel[b.id]) return;
+      ring(ctx, view, b, TEAM_COL[b.team]);
+      if (b.rally) { var a = toScreen(view, b.x, b.y), r = toScreen(view, b.rally.x, b.rally.y);
+        ctx.strokeStyle = "rgba(120,220,255,.6)"; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(r.x, r.y); ctx.stroke(); ctx.setLineDash([]); }
+    });
+    s.units.forEach(function (u) { if (sel[u.id]) ring(ctx, view, u, "#8dff8a"); });
+    // sprites, back to front (smaller screen y first)
+    var list = [];
+    s.crystals.forEach(function (c) { list.push(c); });
+    s.buildings.forEach(function (b) { list.push(b); });
+    s.units.forEach(function (u) { list.push(u); });
+    list.forEach(function (e) { e._sy = toScreen(view, e.x, e.y).y; });
+    list.sort(function (a, b) { return a._sy - b._sy || a.id - b.id; });
+    var margin = 300, bars = [];
+    list.forEach(function (e) {
+      var p = toScreen(view, e.x, e.y);
+      if (p.x < -margin || p.x > view.w + margin || p.y < -margin || p.y > view.h + margin) return;
+      var b;
+      if (e.kind === "unit") b = drawSprite(ctx, e.type + "_t" + e.team, U.dirIndex(e.facing), p.x, p.y);
+      else if (e.kind === "building") b = drawSprite(ctx, e.type + "_t" + e.team, 0, p.x, p.y, e.built < 1 ? Math.max(.05, e.built) : undefined);
+      else { ctx.globalAlpha = .45 + .55 * U.clamp(e.amount / D.tuning.crystalPerCluster, 0, 1); b = drawSprite(ctx, "crystal" + e.variant, 0, p.x, p.y); ctx.globalAlpha = 1; }
+      if (b && e.kind !== undefined && (sel[e.id] || (e.hp !== undefined && e.hp < e.maxHp))) bars.push([e, b]);
+    });
+    // shots and effects
+    s.shots.forEach(function (p) {
+      var a = toScreen(view, p.x, p.y, 1.2);
+      ctx.fillStyle = p.team === 0 ? "#bff0ff" : "#ffd2a0"; ctx.beginPath(); ctx.arc(a.x, a.y, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fillRect(a.x - 1, a.y - 1, 2, 2);
+    });
+    s.effects.forEach(function (e) {
+      var k = e.t / e.life;
+      if (e.kind === "beam") {
+        var a = toScreen(view, e.x, e.y, 1.2), b = toScreen(view, e.tx, e.ty, 1);
+        ctx.strokeStyle = (e.team === 0 ? "rgba(140,230,255," : "rgba(255,170,90,") + (1 - k) + ")"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      } else if (e.kind === "marker") {
+        var m = toScreen(view, e.x, e.y), mr = 10 * (1 - k) + 2;
+        ctx.strokeStyle = "rgba(140,255,140," + (1 - k) + ")"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(m.x, m.y, mr, mr * sinE, 0, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        var c = toScreen(view, e.x, e.y, .5), r = (e.size || .6) * ppm * (.4 + k);
+        ctx.fillStyle = "rgba(255," + Math.round(200 - 140 * k) + ",80," + (1 - k) * .8 + ")";
+        ctx.beginPath(); ctx.ellipse(c.x, c.y, r, r * .75, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+    ctx.lineWidth = 1;
+    bars.forEach(function (q) { hpBar(ctx, view, q[0], q[1]); });
+    // build placement ghost
+    if (ui.placing && ui.mouseWorld) {
+      var d = D.buildings[ui.placing], T = D.tuning.tile, t = placeTile(ui.placing, ui.mouseWorld);
+      var ok = FC.sim.canPlace(s, ui.placing, t.tx, t.ty);
+      for (var ty = t.ty; ty < t.ty + d.size; ty++) for (var tx = t.tx; tx < t.tx + d.size; tx++) {
+        var c0 = toScreen(view, tx * T, (ty + 1) * T), c1 = toScreen(view, (tx + 1) * T, ty * T);
+        ctx.fillStyle = G.walkable(s.grid, tx, ty) && ok ? "rgba(80,255,120,.25)" : "rgba(255,70,60,.35)";
+        ctx.fillRect(c0.x, c0.y, c1.x - c0.x - 1, c1.y - c0.y - 1);
+      }
+      var cp = toScreen(view, (t.tx + d.size / 2) * T, (t.ty + d.size / 2) * T);
+      ctx.globalAlpha = .55; drawSprite(ctx, ui.placing + "_t0", 0, cp.x, cp.y); ctx.globalAlpha = 1;
+    }
+    if (ui.drag) {
+      ctx.strokeStyle = "#8dff8a"; ctx.lineWidth = 1;
+      ctx.strokeRect(Math.min(ui.drag.x0, ui.drag.x1) + .5, Math.min(ui.drag.y0, ui.drag.y1) + .5, Math.abs(ui.drag.x1 - ui.drag.x0), Math.abs(ui.drag.y1 - ui.drag.y0));
+    }
+  }
+
+  // Bottom-left tile for a building of this type centred under the mouse.
+  function placeTile(type, w) {
+    var n = D.buildings[type].size, T = D.tuning.tile;
+    return { tx: Math.round(w.x / T - n / 2), ty: Math.round(w.y / T - n / 2) };
+  }
+
+  // Small overview of the whole map: terrain, crystals, buildings and units as dots, and the view box.
+  function minimap(ctx, s, view, size) {
+    var g = s.grid, k = size / Math.max(g.w, g.h);
+    ctx.fillStyle = "#2c2a24"; ctx.fillRect(0, 0, size, size);
+    for (var ty = 0; ty < g.h; ty++) for (var tx = 0; tx < g.w; tx++) if (G.at(g, tx, ty) === G.ROCK) {
+      ctx.fillStyle = "#6c675e"; ctx.fillRect(tx * k, (g.h - 1 - ty) * k, Math.ceil(k), Math.ceil(k)); }
+    var T = g.T;
+    ctx.fillStyle = "#56e0c2"; s.crystals.forEach(function (c) { ctx.fillRect(c.x / T * k - 1, (g.h - c.y / T) * k - 1, 2, 2); });
+    s.buildings.forEach(function (b) { ctx.fillStyle = TEAM_COL[b.team]; ctx.fillRect(b.tx * k, (g.h - b.ty - b.size) * k, b.size * k, b.size * k); });
+    s.units.forEach(function (u) { ctx.fillStyle = TEAM_COL[u.team]; ctx.fillRect(u.x / T * k - 1, (g.h - u.y / T) * k - 1, 3, 3); });
+    var a = toWorld(view, 0, 0), b = toWorld(view, view.w, view.h);
+    ctx.strokeStyle = "#fff"; ctx.strokeRect(a.x / T * k, (g.h - a.y / T) * k, (b.x - a.x) / T * k, (a.y - b.y) / T * k);
+  }
+
+  return { init: init, draw: draw, toScreen: toScreen, toWorld: toWorld, bounds: bounds, placeTile: placeTile, minimap: minimap, TEAM_COL: TEAM_COL };
+})();

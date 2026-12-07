@@ -1,0 +1,333 @@
+// sim.js - the game state and rules, with no drawing (node tests run it headless).
+// Positions are world metres (y up the screen). Buildings sit on whole tiles: (tx, ty) is the
+// bottom-left tile of a size x size footprint, and (x, y) its centre.
+FC.sim = (function () {
+  var G = FC.grid, U = FC.util;
+
+  function newGame(data) {
+    var T = data.tuning.tile, m = data.map;
+    var s = { time: 0, data: data, grid: G.create(m.w, m.h, T), nextId: 1, units: [], buildings: [], crystals: [],
+              shots: [], effects: [], over: null,
+              teams: [0, 1].map(function () { return { credits: data.tuning.startCredits, powerGen: 0, powerUse: 0 }; }) };
+    (m.rocks || []).forEach(function (r) { G.fill(s.grid, r[0], r[1], r[2], r[3], G.ROCK); });
+    var rnd = U.rng(m.seed || 1);
+    (m.crystals || []).forEach(function (f) {             // a field: crystal nodes scattered in radius r tiles
+      for (var dy = -f.r; dy <= f.r; dy++) for (var dx = -f.r; dx <= f.r; dx++) {
+        if (dx * dx + dy * dy > f.r * f.r || rnd() < .45 || !G.walkable(s.grid, f.x + dx, f.y + dy)) continue;
+        var c = G.centre(s.grid, f.x + dx, f.y + dy);
+        s.crystals.push({ id: s.nextId++, x: c.x + (rnd() - .5) * T * .4, y: c.y + (rnd() - .5) * T * .4,
+                          amount: data.tuning.crystalPerCluster, variant: (rnd() * data.crystalVariants) | 0 });
+      }
+    });
+    m.start.forEach(function (st) {
+      st.buildings.forEach(function (b) { addBuilding(s, b.type, st.team, b.x, b.y, true); });
+      st.units.forEach(function (u) { var c = G.centre(s.grid, u.x, u.y); addUnit(s, u.type, st.team, c.x, c.y); });
+    });
+    updatePower(s);
+    return s;
+  }
+
+  function addUnit(s, type, team, x, y) {
+    var d = s.data.units[type];
+    var u = { id: s.nextId++, kind: "unit", type: type, team: team, x: x, y: y, hp: d.hp, maxHp: d.hp,
+              facing: team === 0 ? Math.PI / 4 : -3 * Math.PI / 4, order: { type: "idle" }, path: [], cooldown: 0, carry: 0 };
+    s.units.push(u);
+    return u;
+  }
+
+  function canPlace(s, type, tx, ty) {
+    var n = s.data.buildings[type].size, T = s.grid.T;
+    if (!G.areaFree(s.grid, tx, ty, n, n)) return false;
+    return !s.crystals.some(function (c) { return c.amount > 0 && c.x >= tx * T && c.x < (tx + n) * T && c.y >= ty * T && c.y < (ty + n) * T; });
+  }
+
+  function addBuilding(s, type, team, tx, ty, complete) {
+    var d = s.data.buildings[type], n = d.size, T = s.grid.T;
+    var b = { id: s.nextId++, kind: "building", type: type, team: team, tx: tx, ty: ty, size: n,
+              x: (tx + n / 2) * T, y: (ty + n / 2) * T, hp: complete ? d.hp : 1, maxHp: d.hp,
+              built: complete ? 1 : 0, queue: [], rally: null };
+    G.fill(s.grid, tx, ty, n, n, G.BUILDING);
+    s.buildings.push(b);
+    // units standing on the new footprint step off it
+    s.units.forEach(function (u) {
+      var t = G.tileOf(s.grid, u.x, u.y);
+      if (t.tx >= tx && t.tx < tx + n && t.ty >= ty && t.ty < ty + n) { var f = G.nearestFree(s.grid, t.tx, t.ty, 10); if (f) { var c = G.centre(s.grid, f.tx, f.ty); u.x = c.x; u.y = c.y; } }
+    });
+    return b;
+  }
+
+  function byId(s, id) {
+    for (var i = 0; i < s.units.length; i++) if (s.units[i].id === id) return s.units[i];
+    for (i = 0; i < s.buildings.length; i++) if (s.buildings[i].id === id) return s.buildings[i];
+    for (i = 0; i < s.crystals.length; i++) if (s.crystals[i].id === id) return s.crystals[i];
+    return null;
+  }
+
+  function hasBuilt(s, team, type) { return s.buildings.some(function (b) { return b.team === team && b.type === type && b.built >= 1; }); }
+
+  // Why a team cannot start this building or unit now: null if it can.
+  function blocker(s, team, kind, type) {
+    var d = kind === "building" ? s.data.buildings[type] : s.data.units[type];
+    var req = (d.requires || []).filter(function (r) { return !hasBuilt(s, team, r); });
+    if (req.length) return "Needs " + req.map(function (r) { return s.data.buildings[r].name; }).join(", ");
+    if (s.teams[team].credits < d.cost) return "Not enough credits";
+    return null;
+  }
+
+  function updatePower(s) {
+    s.teams.forEach(function (t) { t.powerGen = 0; t.powerUse = 0; });
+    s.buildings.forEach(function (b) {
+      if (b.built < 1) return;
+      var p = s.data.buildings[b.type].power || 0, t = s.teams[b.team];
+      if (p > 0) t.powerGen += p; else t.powerUse -= p;
+    });
+  }
+  function lowPower(s, team) { var t = s.teams[team]; return t.powerUse > t.powerGen; }
+
+  // ---- orders (from the player's input or an AI) ----
+  function order(s, ids, cmd) {
+    var us = ids.map(function (id) { return byId(s, id); }).filter(function (u) { return u && u.kind === "unit"; });
+    if (cmd.type === "move") {
+      // spread the group on a small grid around the target so they do not pile onto one point
+      var n = us.length, side = Math.ceil(Math.sqrt(n)), gap = 2.2;
+      us.forEach(function (u, i) {
+        var ox = (i % side - (side - 1) / 2) * gap, oy = (Math.floor(i / side) - (side - 1) / 2) * gap;
+        moveTo(s, u, cmd.x + ox, cmd.y + oy); u.order = { type: "move" };
+      });
+    } else if (cmd.type === "attack") {
+      var t = byId(s, cmd.target);
+      us.forEach(function (u) { if (s.data.units[u.type].weapon && t) { u.order = { type: "attack", target: t.id }; u.path = []; u.repath = 0; } });
+    } else if (cmd.type === "harvest") {
+      us.forEach(function (u) { if (s.data.units[u.type].harvester) { u.order = { type: "harvest", crystal: cmd.crystal, phase: "go" }; u.path = []; } });
+    } else if (cmd.type === "build") {
+      var u = us.find(function (q) { return s.data.units[q.type].builder; });
+      if (!u || blocker(s, u.team, "building", cmd.building) || !canPlace(s, cmd.building, cmd.tx, cmd.ty)) return false;
+      s.teams[u.team].credits -= s.data.buildings[cmd.building].cost;
+      var b = addBuilding(s, cmd.building, u.team, cmd.tx, cmd.ty, false);
+      u.order = { type: "construct", target: b.id }; u.path = [];
+      return b;
+    } else if (cmd.type === "construct") {
+      var bb = byId(s, cmd.target);
+      us.forEach(function (q) { if (s.data.units[q.type].builder && bb && bb.built < 1) { q.order = { type: "construct", target: bb.id }; q.path = []; } });
+    } else if (cmd.type === "stop") {
+      us.forEach(function (q) { q.order = { type: "idle" }; q.path = []; });
+    }
+    return true;
+  }
+
+  function produce(s, buildingId, unitType) {
+    var b = byId(s, buildingId);
+    if (!b || b.built < 1 || (s.data.buildings[b.type].produces || []).indexOf(unitType) < 0) return false;
+    if (blocker(s, b.team, "unit", unitType) || b.queue.length >= 5) return false;
+    s.teams[b.team].credits -= s.data.units[unitType].cost;
+    b.queue.push({ type: unitType, progress: 0 });
+    return true;
+  }
+
+  function cancel(s, buildingId, index) {
+    var b = byId(s, buildingId); if (!b || !b.queue[index]) return false;
+    s.teams[b.team].credits += s.data.units[b.queue[index].type].cost;
+    b.queue.splice(index, 1);
+    return true;
+  }
+
+  function moveTo(s, u, x, y) { u.path = FC.path.find(s.grid, u.x, u.y, x, y); u.goal = { x: x, y: y }; }
+
+  // Distance from a point to an entity's edge (buildings: their footprint square).
+  function edgeDist(s, x, y, e) {
+    if (e.kind !== "building") return U.dist(x, y, e.x, e.y) - (e.kind === "unit" ? s.data.units[e.type].radius : 0);
+    var h = e.size * s.grid.T / 2, dx = Math.max(Math.abs(x - e.x) - h, 0), dy = Math.max(Math.abs(y - e.y) - h, 0);
+    return Math.hypot(dx, dy);
+  }
+
+  function enemies(s, team) {
+    return s.units.filter(function (u) { return u.team !== team; }).concat(s.buildings.filter(function (b) { return b.team !== team; }));
+  }
+
+  // ---- step ----
+  function step(s, dt) {
+    if (s.over) return;
+    s.time += dt;
+    updatePower(s);
+    s.buildings.forEach(function (b) { stepBuilding(s, b, dt); });
+    s.units.forEach(function (u) { stepUnit(s, u, dt); });
+    separate(s);
+    stepShots(s, dt);
+    s.effects = s.effects.filter(function (e) { e.t += dt; return e.t < e.life; });
+    cleanup(s);
+  }
+
+  function stepBuilding(s, b, dt) {
+    if (b.built < 1 || !b.queue.length) return;
+    var q = b.queue[0], d = s.data.units[q.type];
+    q.progress += dt / d.buildTime * (lowPower(s, b.team) ? s.data.tuning.lowPowerSpeed : 1);
+    if (q.progress < 1) return;
+    var u = spawnNear(s, b, q.type);
+    if (u) { b.queue.shift(); if (b.rally) { moveTo(s, u, b.rally.x, b.rally.y); u.order = { type: "move" }; } }
+  }
+
+  // Put a new unit on a free tile just outside the building's front (+x side, where the doors are).
+  function spawnNear(s, b, type) {
+    var f = G.nearestFree(s.grid, b.tx + b.size, b.ty + (b.size >> 1), 12);
+    if (!f) return null;
+    var c = G.centre(s.grid, f.tx, f.ty), u = addUnit(s, type, b.team, c.x, c.y);
+    u.facing = 0;
+    if (s.data.units[type].harvester) u.order = { type: "harvest", crystal: null, phase: "go" };
+    return u;
+  }
+
+  function stepUnit(s, u, dt) {
+    var d = s.data.units[u.type], o = u.order;
+    u.cooldown = Math.max(0, u.cooldown - dt);
+    if (o.type === "attack") {
+      var t = byId(s, o.target);
+      if (!t || t.hp <= 0 || (o.auto && edgeDist(s, u.x, u.y, t) > d.sight * 1.5)) { u.order = { type: "idle" }; u.path = []; return; }
+      if (edgeDist(s, u.x, u.y, t) <= d.weapon.range) { u.path = []; fire(s, u, t, dt); return; }
+      u.repath = (u.repath || 0) - dt;
+      if (!u.path.length || u.repath <= 0) { moveTo(s, u, t.x, t.y); u.repath = 1; }
+      follow(s, u, dt);
+      return;
+    }
+    if (o.type === "construct") {
+      var b = byId(s, o.target);
+      if (!b || b.built >= 1) { u.order = { type: "idle" }; u.path = []; return; }
+      if (edgeDist(s, u.x, u.y, b) <= s.data.tuning.buildRange) {
+        u.path = []; u.facing = U.angleTo(u.facing, Math.atan2(b.y - u.y, b.x - u.x), 6 * dt);
+        var bd = s.data.buildings[b.type], was = b.built;
+        b.built = Math.min(1, b.built + dt / bd.buildTime);
+        b.hp = Math.min(b.maxHp, b.hp + (b.built - was) * b.maxHp);
+        if (b.built >= 1) { u.order = { type: "idle" }; onBuilt(s, b); }
+        return;
+      }
+      if (!u.path.length) moveTo(s, u, b.x, b.y);
+      follow(s, u, dt);
+      return;
+    }
+    if (o.type === "harvest") { harvest(s, u, dt); return; }
+    if (o.type === "move") { if (!follow(s, u, dt)) u.order = { type: "idle" }; return; }
+    // idle: armed units take on the nearest enemy they can see
+    if (d.weapon) {
+      var best = null, bd2 = d.sight;
+      enemies(s, u.team).forEach(function (e) { var k = edgeDist(s, u.x, u.y, e); if (k < bd2) { bd2 = k; best = e; } });
+      if (best) u.order = { type: "attack", target: best.id, auto: true };
+    }
+  }
+
+  function onBuilt(s, b) {
+    var free = s.data.buildings[b.type].freeUnit;
+    if (free) spawnNear(s, b, free);
+  }
+
+  function harvest(s, u, dt) {
+    var o = u.order, h = s.data.units[u.type].harvester;
+    if (o.phase === "go") {
+      var c = o.crystal && byId(s, o.crystal);
+      if (!c || c.amount <= 0) {
+        c = nearest(s.crystals.filter(function (k) { return k.amount > 0; }), u.x, u.y);
+        if (!c) { u.order = { type: "idle" }; return; }
+        o.crystal = c.id; u.path = [];
+      }
+      if (U.dist(u.x, u.y, c.x, c.y) < 1.6) { o.phase = "mine"; o.timer = h.harvestTime; u.path = []; return; }
+      if (!u.path.length) moveTo(s, u, c.x, c.y);
+      if (!follow(s, u, dt) && U.dist(u.x, u.y, c.x, c.y) >= 1.6) { o.phase = "mine"; o.timer = h.harvestTime; }  // as close as it gets
+    } else if (o.phase === "mine") {
+      o.timer -= dt;
+      if (o.timer > 0) return;
+      var k = byId(s, o.crystal), take = k ? Math.min(h.capacity - u.carry, k.amount) : 0;
+      if (k) { k.amount -= take; u.carry += take; }
+      o.phase = u.carry > 0 ? "return" : "go"; u.path = [];
+    } else if (o.phase === "return") {
+      var r = nearest(s.buildings.filter(function (b) { return b.team === u.team && b.type === "refinery" && b.built >= 1; }), u.x, u.y);
+      if (!r) return;                              // wait with the load until there is a refinery
+      if (edgeDist(s, u.x, u.y, r) <= 1.5) { o.phase = "unload"; o.timer = h.unloadTime; o.refinery = r.id; u.path = []; return; }
+      if (!u.path.length) moveTo(s, u, r.x + r.size * s.grid.T / 2 + 1, r.y);   // the dock is on the +x side
+      if (!follow(s, u, dt) && edgeDist(s, u.x, u.y, r) > 1.5) moveTo(s, u, r.x, r.y);
+    } else if (o.phase === "unload") {
+      o.timer -= dt;
+      if (o.timer > 0) return;
+      s.teams[u.team].credits += u.carry; u.carry = 0; o.phase = "go"; u.path = [];
+    }
+  }
+
+  function nearest(list, x, y) {
+    var best = null, bd = Infinity;
+    list.forEach(function (e) { var d = U.dist(x, y, e.x, e.y); if (d < bd) { bd = d; best = e; } });
+    return best;
+  }
+
+  // Walk along the path. Returns false once there is nowhere left to go.
+  function follow(s, u, dt) {
+    if (!u.path.length) return false;
+    var d = s.data.units[u.type], p = u.path[0], dx = p.x - u.x, dy = p.y - u.y, L = Math.hypot(dx, dy);
+    var stepLen = d.speed * dt;
+    u.facing = U.angleTo(u.facing, Math.atan2(dy, dx), 8 * dt);
+    if (L <= stepLen) { u.x = p.x; u.y = p.y; u.path.shift(); return true; }
+    u.x += dx / L * stepLen; u.y += dy / L * stepLen;
+    return true;
+  }
+
+  // Push overlapping units apart, never onto a blocked tile.
+  function separate(s) {
+    var us = s.units;
+    for (var i = 0; i < us.length; i++) for (var j = i + 1; j < us.length; j++) {
+      var a = us[i], b = us[j], ra = s.data.units[a.type].radius, rb = s.data.units[b.type].radius;
+      var dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = (ra + rb) * .8;
+      if (d >= min) continue;
+      if (d < 1e-6) { dx = 1; dy = 0; d = 1; }
+      var push = (min - d) / 2 * .5, px = dx / d * push, py = dy / d * push;
+      nudge(s, a, -px, -py); nudge(s, b, px, py);
+    }
+  }
+  function nudge(s, u, dx, dy) {
+    var t = G.tileOf(s.grid, u.x + dx, u.y + dy);
+    if (G.walkable(s.grid, t.tx, t.ty)) { u.x += dx; u.y += dy; }
+  }
+
+  function fire(s, u, t, dt) {
+    var w = s.data.units[u.type].weapon, want = Math.atan2(t.y - u.y, t.x - u.x);
+    u.facing = U.angleTo(u.facing, want, 8 * dt);
+    if (u.cooldown > 0 || Math.abs(Math.atan2(Math.sin(want - u.facing), Math.cos(want - u.facing))) > .3) return;
+    u.cooldown = w.cooldown;
+    if (w.kind === "rail") {                       // instant hit, drawn as a fading beam
+      damage(s, t, w.damage);
+      s.effects.push({ kind: "beam", team: u.team, x: u.x, y: u.y, tx: t.x, ty: t.y, t: 0, life: .18 });
+    } else {                                       // plasma bolt travels to where the target is now
+      s.shots.push({ kind: "plasma", team: u.team, x: u.x, y: u.y, tx: t.x, ty: t.y, target: t.id, damage: w.damage, speed: 30 });
+    }
+  }
+
+  function stepShots(s, dt) {
+    s.shots = s.shots.filter(function (p) {
+      var dx = p.tx - p.x, dy = p.ty - p.y, L = Math.hypot(dx, dy), st = p.speed * dt;
+      if (L > st) { p.x += dx / L * st; p.y += dy / L * st; return true; }
+      var t = byId(s, p.target);
+      if (t && t.hp > 0 && edgeDist(s, p.tx, p.ty, t) < 1.5) damage(s, t, p.damage);
+      s.effects.push({ kind: "burst", team: p.team, x: p.tx, y: p.ty, t: 0, life: .3 });
+      return false;
+    });
+  }
+
+  function damage(s, t, n) { t.hp -= n; }
+
+  function cleanup(s) {
+    s.units = s.units.filter(function (u) {
+      if (u.hp > 0) return true;
+      s.effects.push({ kind: "explosion", x: u.x, y: u.y, size: s.data.units[u.type].radius, t: 0, life: .6 });
+      return false;
+    });
+    s.buildings = s.buildings.filter(function (b) {
+      if (b.hp > 0) return true;
+      G.fill(s.grid, b.tx, b.ty, b.size, b.size, G.FREE);
+      s.effects.push({ kind: "explosion", x: b.x, y: b.y, size: b.size * s.grid.T / 2, t: 0, life: 1.2 });
+      return false;
+    });
+    s.crystals = s.crystals.filter(function (c) { return c.amount > 0; });
+    [0, 1].forEach(function (team) {
+      var alive = s.buildings.some(function (b) { return b.team === team; }) || s.units.some(function (u) { return u.team === team; });
+      if (!alive && !s.over) s.over = { loser: team, winner: 1 - team, time: s.time };
+    });
+  }
+
+  return { newGame: newGame, addUnit: addUnit, addBuilding: addBuilding, canPlace: canPlace, byId: byId, blocker: blocker,
+           order: order, produce: produce, cancel: cancel, step: step, lowPower: lowPower, edgeDist: edgeDist, hasBuilt: hasBuilt };
+})();

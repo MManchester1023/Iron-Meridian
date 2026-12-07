@@ -1,0 +1,11 @@
+{
+ "_note": "Starting numbers, all guesses until a playtest.",
+ "tile": 2,
+ "startCredits": 5000,
+ "crystalPerCluster": 1500,
+ "lowPowerSpeed": 0.5,
+ "buildRange": 3,
+ "repairRefund": 0.5,
+ "edgeScrollPx": 12,
+ "scrollSpeed": 900
+}
