@@ -154,12 +154,10 @@ factions feel far apart.
 
 **Look:** bare metal frames, exposed cables and pistons, spider legs, single glowing camera eyes. Gunmetal and white,
 with team-coloured light. Spider legs and frames are built from cylinders and boxes.
-**Plays:** methodical and hard to wear down. It fights inside its own network, gets its dead back from backups, and
+**Plays:** methodical and hard to dislodge. It fights inside its own network, pushes that network forward, and
 turns enemy wrecks into its own units.
 **Strength: infantry and holding ground.** Sentry Frame squads are cheap and tough, Lattice Towers are the best static
-defence, and two faction-wide traits make it hard to grind down:
-- **Backups:** when an Axiom unit dies, its backup is stored. A Recompiler can rebuild it for 50% of its cost, keeping
-  its veterancy rank. So veterancy matters most for this faction.
+defence, and one faction-wide trait (Mat: Networked only; Backups dropped as too strong):
 - **Networked:** units inside Axiom's own power grid area share targeting, with +15% range and fire rate. Outside it
   they fight at normal strength.
 
@@ -174,7 +172,8 @@ Core units as in the table. Notes:
 - **Arbiter:** main battle unit; a four-legged walker tank that climbs wrecks.
 
 **Unique units:**
-- **Recompiler:** a mobile repair bay that rebuilds dead units from their backups (above), on the spot.
+- **Node Walker:** a walking relay that carries the power grid and the Networked bonus with the army. It's slow and
+  fragile, and an obvious target. (Replaces the Recompiler, which needed Backups.)
 - **Assimilator:** takes an enemy wreck (twist 2) and rebuilds it as an Axiom copy of that unit. That makes Axiom the
   stolen-tech faction.
 - **Mimic:** scans an enemy unit, then takes that unit's weapon and armour until it scans another.
@@ -191,7 +190,8 @@ Core units as in the table. Notes:
 - *Override:* takes permanent control of one enemy vehicle near the Architect.
 - *EMP Storm:* enemy vehicles and buildings in an area shut down for 10 s. Infantry is not affected.
 - *Drone Deployment:* a free Drone Swarm launches from the Architect and lasts 60 s.
-- *Restore Point:* every Axiom unit that died in an area in the last 30 s comes back from its backup.
+- *Network Surge:* for 15 s the Networked bonus doubles, and it reaches every Axiom unit on the map, in the grid or not.
+  (Replaces Restore Point, which needed Backups.)
 
 **Superweapon: System Override.** A pulse that shuts down every enemy unit and building in a large area for 20 s,
 with no power, no firing and no moving, while Axiom units in the area are hit by nothing.
@@ -201,10 +201,10 @@ with no power, no firing and no moving, while Axiom units in the area are hit by
 ## Open questions for Mat
 1. Faction names: Union, Veyr and Axiom are placeholders. The current names and themes in design.md (Coalition,
    Dominion, Swarm) would be replaced by these three if you accept them.
-2. Axiom's two traits (Backups and Networked): are both wanted, or is one enough?
+2. Axiom: are the Node Walker and Network Surge good replacements for the Backup-based Recompiler and Restore Point?
 3. Unit names: every name above is a proposal, including the renames of `units.md` units.
 4. Roles to cut for a first version: I'd build Builder, Harvester, basic infantry, anti-tank/anti-air infantry, main
    battle unit, artillery, gunship and fighter for each faction first, then the rest.
 5. Union keeps the Stealth Fighter idea out so aircraft stay Veyr's strength. Is that OK?
 6. Does every faction share the same base buildings (HQ, power, barracks, factory, refinery, airfield, tech lab) with
-   different models, or should some factions differ (for example Axiom's Recompiler acting as a second factory)?
+   different models, or should some factions differ (for example Axiom's Node Walker acting as a mobile base)?
