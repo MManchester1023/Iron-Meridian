@@ -180,8 +180,9 @@ FC.sim = (function () {
   }
 
   function stepUnit(s, u, dt) {
-    var d = s.data.units[u.type], o = u.order;
+    var d = s.data.units[u.type], o = u.order, heal = vet(s).heal[u.rank];
     u.cooldown = Math.max(0, u.cooldown - dt);
+    if (heal) u.hp = Math.min(u.maxHp, u.hp + heal * u.maxHp * dt);   // Heroic units repair themselves
     if (o.type === "attack") {
       var t = byId(s, o.target);
       if (!t || t.hp <= 0 || (o.auto && edgeDist(s, u.x, u.y, t) > d.sight * 1.5)) {
@@ -336,8 +337,10 @@ FC.sim = (function () {
   // Ranks come at xp of (own cost x vet.xp[rank]): 1x, 2x, 4x by default.
   function gainXp(s, u, n) {
     var v = vet(s), cost = s.data.units[u.type].cost;
+    var was = u.rank;
     u.xp += n;
     while (u.rank < v.xp.length && u.xp >= v.xp[u.rank] * cost) u.rank++;
+    if (u.rank > was) s.effects.push({ kind: "promote", unit: u.id, team: u.team, rank: u.rank, x: u.x, y: u.y, t: 0, life: 1.2 });
   }
 
   function cleanup(s) {

@@ -8,6 +8,6 @@
  "repairRefund": 0.5,
  "edgeScrollPx": 12,
  "scrollSpeed": 900,
- "veterancy": {"_note": "Index = rank. xp: kill value needed for the next rank, as a multiple of the unit's own cost. damage / damageTaken: multipliers.",
-               "names": ["Recruit", "Veteran", "Elite", "Heroic"], "xp": [1, 2, 4], "damage": [1, 1.2, 1.4, 1.6], "damageTaken": [1, 0.9, 0.8, 0.7]}
+ "veterancy": {"_note": "Index = rank. xp: kill value needed for the next rank, as a multiple of the unit's own cost. damage / damageTaken: multipliers. heal: share of max hp regained per second.",
+               "names": ["Recruit", "Veteran", "Elite", "Heroic"], "xp": [1, 2, 4], "damage": [1, 1.2, 1.4, 1.6], "damageTaken": [1, 0.9, 0.8, 0.7], "heal": [0, 0, 0, 0.01]}
 }

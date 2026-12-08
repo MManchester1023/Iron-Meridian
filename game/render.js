@@ -173,6 +173,11 @@ FC.render = (function () {
         var a = toScreen(view, e.x, e.y, 1.2), b = toScreen(view, e.tx, e.ty, 1);
         ctx.strokeStyle = (e.team === 0 ? "rgba(140,230,255," : "rgba(255,170,90,") + (1 - k) + ")"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      } else if (e.kind === "promote") {         // rank-up: a gold ring rising off the unit
+        var pu = FC.sim.byId(s, e.unit); if (pu) { e.x = pu.x; e.y = pu.y; }
+        var pp = toScreen(view, e.x, e.y, 1 + 2 * k), pr = 6 + 14 * k;
+        ctx.strokeStyle = "rgba(255,210,74," + (1 - k) + ")"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(pp.x, pp.y, pr, pr * sinE, 0, 0, Math.PI * 2); ctx.stroke();
       } else if (e.kind === "marker") {
         var m = toScreen(view, e.x, e.y), mr = 10 * (1 - k) + 2;
         ctx.strokeStyle = "rgba(140,255,140," + (1 - k) + ")"; ctx.lineWidth = 1.5;

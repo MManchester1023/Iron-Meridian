@@ -69,6 +69,14 @@ FC.ai = (function () {
     // 4. defence: enemies near any of our buildings pull in the home army
     var army = mine(s, team, function (u) { return D.units[u.type].weapon; });
     ai.attacking = ai.attacking.filter(function (id) { return S.byId(s, id); });
+    // ranked units (retreatRank and up) that are badly hurt leave the wave and come home,
+    // and stay out of waves (still defending) until healed above retreatHp
+    var hurt = function (u) { return u.rank >= A.retreatRank && u.hp < A.retreatHp * u.maxHp; };
+    var back = army.filter(function (u) { return hurt(u) && ai.attacking.indexOf(u.id) >= 0; });
+    if (back.length) {
+      S.order(s, back.map(function (u) { return u.id; }), { type: "move", x: ai.rally.x, y: ai.rally.y });
+      ai.attacking = ai.attacking.filter(function (id) { return back.every(function (u) { return u.id !== id; }); });
+    }
     var home = army.filter(function (u) { return ai.attacking.indexOf(u.id) < 0; });
     var threat = intruder(s, team, A.defendRadius);
     if (threat) {
@@ -81,10 +89,11 @@ FC.ai = (function () {
 
     // 5. attack waves
     var size = Math.min(A.waveMax, A.waveSize + ai.wave * A.waveGrow);
-    if (s.time >= A.firstWaveAt && home.length >= size) {
+    var fit = home.filter(function (u) { return !hurt(u); });
+    if (s.time >= A.firstWaveAt && fit.length >= size) {
       var target = enemyTarget(s, team, base);
       if (target) {
-        var ids = home.map(function (u) { return u.id; });
+        var ids = fit.map(function (u) { return u.id; });
         S.order(s, ids, { type: "attackMove", x: target.x, y: target.y });
         ai.attacking = ai.attacking.concat(ids);
         ai.wave++;

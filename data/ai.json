@@ -12,5 +12,7 @@
  "waveSize": 6,
  "waveGrow": 2,
  "waveMax": 16,
- "defendRadius": 28
+ "defendRadius": 28,
+ "retreatRank": 1,
+ "retreatHp": 0.35
 }
