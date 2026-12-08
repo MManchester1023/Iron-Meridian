@@ -131,12 +131,18 @@ FC.render = (function () {
     ctx.fillStyle = "rgba(8,14,40," + (.45 * k).toFixed(3) + ")"; ctx.fillRect(0, 0, view.w, view.h);
   }
 
-  function cell(name, dir) {
+  function cell(name, dir, row) {
     var sh = D.atlas.sheets[name]; if (!sh) return null;
-    return sh.cells[0][sh.ndir === 1 ? 0 : dir];
+    return (sh.cells[row || 0] || sh.cells[0])[sh.ndir === 1 ? 0 : dir];
   }
-  function drawSprite(ctx, name, dir, sx, sy, clipFrac) {
-    var c = cell(name, dir); if (!c) return null;
+  // Sheet row for a unit: squads (units.squad) show one figure fewer per share of hp lost; rows go largest first.
+  function unitRow(e) {
+    var n = D.units[e.type].squad; if (!n) return 0;
+    return n - Math.max(1, Math.ceil(n * e.hp / e.maxHp));
+  }
+  function altOf(e) { return e.kind === "unit" ? D.units[e.type].air || 0 : 0; }
+  function drawSprite(ctx, name, dir, sx, sy, clipFrac, row) {
+    var c = cell(name, dir, row); if (!c) return null;
     var img = pages[c[0]], dx = Math.round(sx + c[5]), dy = Math.round(sy + c[6]);
     if (clipFrac === undefined) ctx.drawImage(img, c[1], c[2], c[3], c[4], dx, dy, c[3], c[4]);
     else {                                          // under construction: rises from the ground
@@ -149,8 +155,8 @@ FC.render = (function () {
 
   // Screen rectangle of an entity's sprite (for click picking).
   function bounds(view, e) {
-    var p = toScreen(view, e.x, e.y), c;
-    if (e.kind === "unit") c = cell(e.type + "_t" + e.team, U.dirIndex(e.facing));
+    var p = toScreen(view, e.x, e.y, altOf(e)), c;
+    if (e.kind === "unit") c = cell(e.type + "_t" + e.team, U.dirIndex(e.facing), unitRow(e));
     else if (e.kind === "building") c = cell(e.type + "_t" + e.team, 0);
     else c = cell("crystal" + e.variant, 0);
     return c ? { x: p.x + c[5], y: p.y + c[6], w: c[3], h: c[4], gy: p.y } : null;
@@ -198,14 +204,18 @@ FC.render = (function () {
     s.units.forEach(function (u) { if (sel[u.id] && seen(s, u)) ring(ctx, view, u, u.team === PLAYER ? "#8dff8a" : "#ff8a6a"); });
     // sprites, back to front (smaller screen y first)
     var list = visibleThings(s).concat(s.wrecks.filter(function (w) { return !FC.fog || !s.vision || FC.fog.seenAt(s, PLAYER, w.x, w.y); }));
-    list.forEach(function (e) { e._sy = toScreen(view, e.x, e.y).y; });
+    list.forEach(function (e) { e._sy = toScreen(view, e.x, e.y).y + (altOf(e) ? 1e5 : 0); });   // aircraft over everything
     list.sort(function (a, b) { return a._sy - b._sy || a.id - b.id; });
     var margin = 300, bars = [], dark = [];
     list.forEach(function (e) {
-      var p = toScreen(view, e.x, e.y);
+      var z = altOf(e), p = toScreen(view, e.x, e.y, z);
       if (p.x < -margin || p.x > view.w + margin || p.y < -margin || p.y > view.h + margin) return;
       var b;
-      if (e.kind === "unit") b = drawSprite(ctx, e.type + "_t" + e.team, U.dirIndex(e.facing), p.x, p.y);
+      if (z) {                                     // aircraft: a soft shadow on the ground under them
+        var sh = toScreen(view, e.x, e.y), sr = D.units[e.type].radius * ppm;
+        ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(sh.x, sh.y, sr, sr * sinE, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      if (e.kind === "unit") b = drawSprite(ctx, e.type + "_t" + e.team, U.dirIndex(e.facing), p.x, p.y, undefined, unitRow(e));
       else if (e.kind === "building") {
         b = drawSprite(ctx, e.type + "_t" + e.team, 0, p.x, p.y, e.built < 1 ? Math.max(.05, e.built) : undefined);
         if (b && !e.ghost && e.built >= 1 && !e.powered && FC.sim.needsPower(s, e)) dark.push([e, b]);
@@ -217,17 +227,33 @@ FC.render = (function () {
     // shots and effects
     s.shots.forEach(function (p) {
       if (!inView(s, p.x, p.y)) return;
-      var a = toScreen(view, p.x, p.y, 1.2);
-      ctx.fillStyle = p.team === 0 ? "#bff0ff" : "#ffd2a0"; ctx.beginPath(); ctx.arc(a.x, a.y, 3, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fillRect(a.x - 1, a.y - 1, 2, 2);
+      var left = U.clamp(U.dist(p.x, p.y, p.tx, p.ty) / (p.len0 || 1), 0, 1), z = p.z0 === undefined ? 1.2 : p.z1 + (p.z0 - p.z1) * left;
+      if (p.kind === "rocket" || p.kind === "shell") z += Math.sin(Math.PI * (1 - left)) * (p.kind === "rocket" ? 6 : 1.5);   // lobbed
+      var a = toScreen(view, p.x, p.y, z), k = p.kind;
+      if (k === "missile" || k === "rocket") {     // a bright head with a smoke trail back toward the launcher
+        var ang = Math.atan2(p.ty - p.y, p.tx - p.x), tl = k === "rocket" ? 9 : 7;
+        ctx.strokeStyle = "rgba(210,210,210,.55)"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x - Math.cos(ang) * tl, a.y + Math.sin(ang) * tl * sinE); ctx.stroke();
+        ctx.fillStyle = k === "rocket" ? "#ffb050" : "#fff4c0"; ctx.fillRect(a.x - 1.5, a.y - 1.5, 3, 3);
+      } else if (k === "shell") {
+        ctx.fillStyle = "#ffe08a"; ctx.fillRect(a.x - 1.5, a.y - 1.5, 3, 3);
+      } else {                                     // plasma (big) and bolt (small)
+        var r = k === "bolt" ? 2 : 3;
+        ctx.fillStyle = p.team === 0 ? "#bff0ff" : "#ffd2a0"; ctx.beginPath(); ctx.arc(a.x, a.y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fillRect(a.x - 1, a.y - 1, 2, 2);
+      }
     });
     s.effects.forEach(function (e) {
       var k = e.t / e.life;
       if (!inView(s, e.x, e.y) && !(e.kind === "beam" && inView(s, e.tx, e.ty))) return;
       if (e.kind === "beam") {
-        var a = toScreen(view, e.x, e.y, 1.2), b = toScreen(view, e.tx, e.ty, 1);
-        ctx.strokeStyle = (e.team === 0 ? "rgba(140,230,255," : "rgba(255,170,90,") + (1 - k) + ")"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        var a = toScreen(view, e.x, e.y, e.z0 === undefined ? 1.2 : e.z0), b = toScreen(view, e.tx, e.ty, e.z1 === undefined ? 1 : e.z1);
+        ctx.strokeStyle = (e.arc ? "rgba(200,170,255," : e.team === 0 ? "rgba(140,230,255," : "rgba(255,170,90,") + (1 - k) + ")"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y);
+        if (e.arc) for (var j = 1; j < 6; j++) {   // lightning: a jagged line with a fresh zigzag each frame
+          var f = j / 6; ctx.lineTo(a.x + (b.x - a.x) * f + (Math.random() - .5) * 8, a.y + (b.y - a.y) * f + (Math.random() - .5) * 8);
+        }
+        ctx.lineTo(b.x, b.y); ctx.stroke();
       } else if (e.kind === "promote") {         // rank-up: a gold ring rising off the unit
         var pu = FC.sim.byId(s, e.unit); if (pu) { e.x = pu.x; e.y = pu.y; }
         var pp = toScreen(view, e.x, e.y, 1 + 2 * k), pr = 6 + 14 * k;
@@ -238,7 +264,7 @@ FC.render = (function () {
         ctx.strokeStyle = "rgba(140,255,140," + (1 - k) + ")"; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.ellipse(m.x, m.y, mr, mr * sinE, 0, 0, Math.PI * 2); ctx.stroke();
       } else {
-        var c = toScreen(view, e.x, e.y, .5), r = (e.size || .6) * ppm * (.4 + k);
+        var c = toScreen(view, e.x, e.y, .5 + (e.z || 0)), r = (e.size || .6) * ppm * (.4 + k);
         ctx.fillStyle = "rgba(255," + Math.round(200 - 140 * k) + ",80," + (1 - k) * .8 + ")";
         ctx.beginPath(); ctx.ellipse(c.x, c.y, r, r * .75, 0, 0, Math.PI * 2); ctx.fill();
       }

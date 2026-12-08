@@ -146,9 +146,9 @@ FC.ui = (function () {
     var row = document.createElement("div"); row.className = "buttons"; panel.appendChild(row);
     var drones = ids.filter(function (id) { return D.units[S.byId(state, id).type].builder; });
     if (drones.length) {
-      title.textContent = "Builder Drone: construct";
-      Object.keys(D.buildings).forEach(function (k) {
-        if (k.charAt(0) === "_" || !D.buildings[k].cost) return;
+      title.textContent = D.units[S.byId(state, drones[0]).type].name + ": construct";
+      Object.keys(D.buildings).forEach(function (k) {             // this team's faction only
+        if (k.charAt(0) === "_" || !D.buildings[k].cost || (D.buildings[k].faction && D.buildings[k].faction !== state.teams[TEAM].faction)) return;
         var d = D.buildings[k], why = S.blocker(state, TEAM, "building", k);
         row.appendChild(button(d.name, "$" + d.cost + " " + (d.power > 0 ? "+" : "") + d.power + "⚡", !why, why,
           function () { ui.placing = k; refreshPanel(true); }));

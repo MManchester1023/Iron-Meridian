@@ -67,6 +67,10 @@ def jobs():
     for name, fn in units.UNITS.items():
         for t in range(TEAMS):
             j[f"{name}_t{t}"] = (OUT / "units" / f"{name}_t{t}.png", [fn(t)], ["idle"], NDIR)
+    for name, fn in units.SQUADS.items():          # squads: one row per members left, largest first
+        for t in range(TEAMS):
+            sizes = [3, 2, 1]
+            j[f"{name}_t{t}"] = (OUT / "units" / f"{name}_t{t}.png", [fn(t, n) for n in sizes], [str(n) for n in sizes], NDIR)
     for name, fn in buildings.BUILDINGS.items():
         for t in range(TEAMS):
             j[f"{name}_t{t}"] = (OUT / "buildings" / f"{name}_t{t}.png", [fn(t)], ["idle"], 1)
@@ -90,7 +94,7 @@ def build_game(results):
         srcs.append("data:image/png;base64," + base64.b64encode((OUT / f"atlas{i}.png").read_bytes()).decode())
     data = {"ppm": PPM, "elevationDeg": 35, "ndir": NDIR, "atlas": {"pages": srcs, "sheets": index},
             "units": load("units.json"), "buildings": load("buildings.json"), "tuning": load("tuning.json"),
-            "map": load("maps/skirmish.json"), "ai": load("ai.json"), "crystalVariants": CRYSTAL_VARIANTS,
+            "map": load("maps/skirmish.json"), "ai": load("ai.json"), "factions": load("factions.json"), "crystalVariants": CRYSTAL_VARIANTS,
             "wreckVariants": WRECK_VARIANTS}
     js = "\n".join((HERE / "game" / f).read_text(encoding="utf-8") for f in GAME_JS)
     data["build"] = hashlib.sha1((js + json.dumps({k: v for k, v in data.items() if k != "atlas"}, sort_keys=True))

@@ -56,19 +56,19 @@ test("path: goal inside a rock ends on a walkable tile", () => {
   assert.ok(FC.grid.walkable(g, t.tx, t.ty), "last waypoint on tile " + t.tx + "," + t.ty + " is blocked");
 });
 
-test("production: drone costs 600, arrives after buildTime, cancel refunds", () => {
+test("production: Union HQ makes a Builder Rig (600), arrives after buildTime, cancel refunds", () => {
   const s = blank();
   const hq = FC.sim.addBuilding(s, "hq", 0, 5, 5, true);
   const c0 = s.teams[0].credits;
-  assert.strictEqual(FC.sim.produce(s, hq.id, "drone"), true);
+  assert.strictEqual(FC.sim.produce(s, hq.id, "rig"), true);
   assert.strictEqual(s.teams[0].credits, c0 - 600);
-  assert.strictEqual(mine(s, "drone").length, 0);
-  run(s, BASE.units.drone.buildTime + 0.5);
-  assert.strictEqual(mine(s, "drone").length, 1, "one drone after buildTime");
+  assert.strictEqual(mine(s, "rig").length, 0);
+  run(s, BASE.units.rig.buildTime + 0.5);
+  assert.strictEqual(mine(s, "rig").length, 1, "one rig after buildTime");
   assert.strictEqual(hq.queue.length, 0);
   // cancel
   const c1 = s.teams[0].credits;
-  FC.sim.produce(s, hq.id, "drone");
+  FC.sim.produce(s, hq.id, "rig");
   assert.strictEqual(s.teams[0].credits, c1 - 600);
   assert.strictEqual(FC.sim.cancel(s, hq.id, 0), true);
   assert.strictEqual(s.teams[0].credits, c1, "refunded");
@@ -127,7 +127,7 @@ test("harvest: a harvester with a refinery raises team credits within 60 s", () 
   assert.ok(s.teams[0].credits > c0, "credits " + c0 + " -> " + s.teams[0].credits);
 });
 
-test("harvest: finishing a refinery spawns a free harvester that starts working", () => {
+test("harvest: finishing a Union refinery spawns a free Crystal Hauler that starts working", () => {
   const s = blank();
   FC.sim.addBuilding(s, "hq", 0, 3, 3, true);
   FC.sim.addBuilding(s, "reactor", 0, 18, 9, true);              // powers the refinery at 16,12
@@ -139,7 +139,7 @@ test("harvest: finishing a refinery spawns a free harvester that starts working"
   const c0 = s.teams[0].credits;
   run(s, 25);
   assert.strictEqual(b.built, 1);
-  assert.strictEqual(mine(s, "harvester").length, 1, "free harvester");
+  assert.strictEqual(mine(s, "hauler").length, 1, "free hauler");
   run(s, 60);
   assert.ok(s.teams[0].credits > c0, "credits rose after harvesting");
 });

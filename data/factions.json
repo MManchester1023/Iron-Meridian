@@ -1,0 +1,6 @@
+{
+ "_note": "The three factions (faction.md). Units and buildings name theirs with a faction key.",
+ "union": {"name": "Union"},
+ "veyr":  {"name": "Veyr"},
+ "axiom": {"name": "Axiom"}
+}

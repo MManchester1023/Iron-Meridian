@@ -49,7 +49,7 @@ const shared = (function () {
       if (bld1(s, "reactor", true).length) r.hadReactor = true;
       const t = s.teams[1];
       if (r.hadReactor && t.powerUse > t.powerGen) r.powerShortAt.push(Math.round(s.time) + "s use " + t.powerUse + " gen " + t.powerGen);
-      if (sec === 240) r.at4min = { harvesters: team1(s, "harvester").length };
+      if (sec === 240) r.at4min = { harvesters: team1(s, "hauler").length };
     }
   });
   return r;
@@ -91,13 +91,13 @@ test("5. harvesters: team 1 has >= 1 harvester at 4 min and carried or removed c
 test("3. AI replaces a lost drone within 15 s", () => {
   const s = newSkirmish(), ai = FC.ai.create(s, 1);
   run(s, ai, 10);
-  const d = team1(s, "drone");
+  const d = team1(s, "rig");
   assert.ok(d.length >= 1, "a team-1 drone exists at 10 s");
   d.forEach(u => { u.hp = 0; });
   FC.sim.step(s, DT);                                        // cleanup removes it
-  assert.strictEqual(team1(s, "drone").length, 0, "drone removed");
+  assert.strictEqual(team1(s, "rig").length, 0, "drone removed");
   let back = -1;
-  run(s, ai, 15, (s, ai, i) => { if (back < 0 && team1(s, "drone").length) back = i * DT; });
+  run(s, ai, 15, (s, ai, i) => { if (back < 0 && team1(s, "rig").length) back = i * DT; });
   assert.ok(back >= 0, "no drone came back within 15 s (credits " + s.teams[1].credits + ")");
 });
 

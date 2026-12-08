@@ -17,6 +17,13 @@
   #panel button:hover:not(:disabled) { background: #31405a; }
   #panel button:disabled { opacity: .45; cursor: default; }
   #help { position: absolute; bottom: 8px; left: 8px; right: 8px; color: #6f7c90; font-size: 11px; }
+  #setup { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10,12,16,.92); z-index: 5; }
+  #setup .box { background: #1c1f26; border: 1px solid #333a48; padding: 22px 28px; min-width: 300px; }
+  #setup h1 { margin: 0 0 16px; font-size: 20px; color: #9fe0ff; letter-spacing: 2px; }
+  #setup label { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 10px 0; }
+  #setup select, #setup button { background: #26303e; color: #e4ecf8; border: 1px solid #3c4a60; padding: 6px 8px; font: inherit; }
+  #setup button { margin-top: 14px; width: 100%; cursor: pointer; font-weight: bold; }
+  #setup button:hover { background: #31405a; }
   #over { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font: bold 64px sans-serif; color: #fff; background: rgba(0,0,0,.5); letter-spacing: 8px; }
 </style>
 </head>
@@ -29,6 +36,12 @@
   <div id="help">Left: select / drag box. Right: move, attack, harvest, rally. Arrows or screen edge: scroll. S: stop. P: pause. Esc: cancel build.</div>
 </div>
 <div id="over"></div>
+<div id="setup"><div class="box">
+  <h1>SKIRMISH</h1>
+  <label>Your faction <select id="pickYou"></select></label>
+  <label>Enemy faction <select id="pickEnemy"></select></label>
+  <button id="startGame">Start</button>
+</div></div>
 <script>
 var FC = { DATA: /*GAME_DATA*/null };
 /*GAME_JS*/

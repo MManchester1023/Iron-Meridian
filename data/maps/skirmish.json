@@ -1,5 +1,5 @@
 {
- "_note": "Tile coordinates (1 tile = tuning.tile metres). y grows up the screen. Team 0 = player, 1 = enemy.",
+ "_note": "Tile coordinates (1 tile = tuning.tile metres). y grows up the screen. Team 0 = player, 1 = enemy. Start entries give a role, filled by each team's faction.",
  "w": 80, "h": 80, "seed": 7,
  "crystals": [
   {"x": 22, "y": 8, "r": 3}, {"x": 8, "y": 24, "r": 3},
@@ -8,7 +8,7 @@
  ],
  "rocks": [[30, 50, 4, 2], [48, 28, 2, 4], [14, 44, 3, 2], [64, 34, 2, 3]],
  "start": [
-  {"team": 0, "buildings": [{"type": "hq", "x": 10, "y": 10}], "units": [{"type": "drone", "x": 17, "y": 12}, {"type": "trooper", "x": 16, "y": 16}, {"type": "trooper", "x": 18, "y": 16}]},
-  {"team": 1, "buildings": [{"type": "hq", "x": 66, "y": 66}], "units": [{"type": "drone", "x": 63, "y": 67}, {"type": "trooper", "x": 63, "y": 63}, {"type": "trooper", "x": 61, "y": 63}]}
+  {"team": 0, "buildings": [{"role": "hq", "x": 10, "y": 10}], "units": [{"role": "builder", "x": 17, "y": 12}, {"role": "infantry", "x": 16, "y": 16}, {"role": "infantry", "x": 18, "y": 16}]},
+  {"team": 1, "buildings": [{"role": "hq", "x": 66, "y": 66}], "units": [{"role": "builder", "x": 63, "y": 67}, {"role": "infantry", "x": 63, "y": 63}, {"role": "infantry", "x": 61, "y": 63}]}
  ]
 }

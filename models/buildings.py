@@ -177,3 +177,7 @@ def wreck(seed):
 
 BUILDINGS = {"hq": hq, "reactor": reactor, "barracks": barracks, "factory": factory, "refinery": refinery,
              "pylon": pylon, "relay": relay}
+
+from models import union, veyr, axiom  # noqa: E402
+for _f in (union, veyr, axiom):
+    BUILDINGS.update(_f.BUILDINGS)

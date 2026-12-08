@@ -109,3 +109,9 @@ def harvester(team):
 
 UNITS = {"drone": drone, "trooper": trooper, "hovertank": hovertank, "walker": walker,
          "harvester": harvester}
+
+# Faction units (models/union.py, veyr.py, axiom.py) join the shared registry.
+from models import union, veyr, axiom  # noqa: E402
+for _f in (union, veyr, axiom):
+    UNITS.update(_f.UNITS)
+SQUADS = dict(axiom.SQUADS)   # name -> fn(team, n): one sheet row per squad size, largest first

@@ -1,5 +1,5 @@
 // ai.js - the skirmish opponent. Every ai.thinkEvery seconds it looks at its base and gives the
-// same orders a player could (FC.sim.order / produce): keep a drone, follow a build order (with a
+// same orders a player could (FC.sim.order / produce), for whichever faction it plays: keep a builder, follow a build order (with a
 // reactor first whenever the next building would run power short), keep harvesters working, train
 // troopers and vehicles, defend the base, and send attack waves that grow each time.
 // Numbers live in data/ai.json. No cheats: it pays for everything and obeys fog of war (fog.js):
@@ -14,7 +14,9 @@ FC.ai = (function () {
   }
 
   function mine(s, team, pred) { return s.units.filter(function (u) { return u.team === team && pred(u); }); }
-  function myBuildings(s, team, type) { return s.buildings.filter(function (b) { return b.team === team && (!type || b.type === type); }); }
+  // Own buildings, optionally only those of a role ("hq", "refinery", ...): the AI thinks in roles so it plays any faction.
+  function myBuildings(s, team, role) { return s.buildings.filter(function (b) { return b.team === team && (!role || S.roleOf(s, b) === role); }); }
+  function typeOf(s, team, kind, role) { return S.typeFor(s, team, kind, role); }
 
   function step(s, ai, dt) {
     if (s.over) return;
@@ -22,7 +24,7 @@ FC.ai = (function () {
     if (ai.t > 0) return;
     var A = s.data.ai;
     ai.t = A.thinkEvery;
-    var team = ai.team, D = s.data;
+    var team = ai.team, D = s.data, PYLON = typeOf(s, team, "building", "pylon");
     var hq = myBuildings(s, team, "hq")[0];
     var base = hq || myBuildings(s, team)[0];
     if (!base) return;
@@ -31,7 +33,8 @@ FC.ai = (function () {
     // 1. a builder drone
     var drones = mine(s, team, function (u) { return D.units[u.type].builder; });
     var queued = function (type) { return myBuildings(s, team).reduce(function (n, b) { return n + b.queue.filter(function (q) { return q.type === type; }).length; }, 0); };
-    if (!drones.length && hq && hq.built >= 1 && !queued("drone")) S.produce(s, hq.id, "drone");
+    var BUILDER = typeOf(s, team, "unit", "builder"), HARV = typeOf(s, team, "unit", "harvester");
+    if (!drones.length && hq && hq.built >= 1 && !queued(BUILDER)) S.produce(s, hq.id, BUILDER);
 
     // 2. construction: finish anything unfinished, else the next item of the build order
     var drone = drones.find(function (u) { return u.order.type === "idle" || u.order.type === "move"; });
@@ -41,30 +44,35 @@ FC.ai = (function () {
     // with no powered spot left near the base gets a pylon that pushes the grid outward
     var dark = myBuildings(s, team).find(function (b) { return b.built >= 1 && S.needsPower(s, b) && !b.powered; });
     if (drone && unfinished) S.order(s, [drone.id], { type: "construct", target: unfinished.id });
-    else if (drone && dark && !S.blocker(s, team, "building", "pylon")) buildPylon(s, ai, drone, base, dark);
+    else if (drone && dark && !S.blocker(s, team, "building", PYLON)) buildPylon(s, ai, drone, base, dark);
     else if (drone) {
       if (next && !S.blocker(s, team, "building", next)) {
         var spot = place(s, ai, base, next);
         if (spot) S.order(s, [drone.id], { type: "build", building: next, tx: spot.tx, ty: spot.ty });
-        else if (S.needsPower(s, { type: next }) && !S.blocker(s, team, "building", "pylon")) buildPylon(s, ai, drone, base, null);
+        else if (S.needsPower(s, { type: next }) && !S.blocker(s, team, "building", PYLON)) buildPylon(s, ai, drone, base, null);
       }
     }
 
     // 3. production: harvesters first, then army, saving up for the next building first
     var reserve = A.creditReserve + (next && !unfinished ? D.buildings[next].cost : 0);
     var refineries = myBuildings(s, team, "refinery").filter(function (b) { return b.built >= 1; }).length;
-    var harvesters = mine(s, team, function (u) { return D.units[u.type].harvester; }).length + queued("harvester");
+    var harvesters = mine(s, team, function (u) { return D.units[u.type].harvester; }).length + queued(HARV);
     myBuildings(s, team).forEach(function (b) {
       if (b.built < 1 || b.queue.length >= A.maxQueue) return;
       var can = D.buildings[b.type].produces || [];
-      if (can.indexOf("harvester") >= 0 && harvesters < refineries * A.harvestersPerRefinery) {
-        if (S.produce(s, b.id, "harvester")) harvesters++;
+      if (can.indexOf(HARV) >= 0 && harvesters < refineries * A.harvestersPerRefinery) {
+        if (S.produce(s, b.id, HARV)) harvesters++;
         return;
       }
       if (s.teams[team].credits < reserve + 200) return;
-      var pick = null;
-      if (can.indexOf("trooper") >= 0) pick = "trooper";
-      else if (can.indexOf("hovertank") >= 0) pick = mixPick(A.factoryMix, ai.step++);
+      // army: a weighted pick of roles (ai.json mix, per building role) among what this building makes
+      var mix = A.mix[S.roleOf(s, b)], pick = null;
+      if (mix) {
+        var have = {}; can.forEach(function (u) { have[D.units[u].role] = u; });
+        var avail = {}; Object.keys(mix).forEach(function (r) { if (have[r]) avail[r] = mix[r]; });
+        var r = Object.keys(avail).length ? mixPick(avail, ai.step++) : null;
+        pick = r && have[r];
+      }
       if (pick) { S.produce(s, b.id, pick); b.rally = { x: ai.rally.x, y: ai.rally.y }; }
     });
     // harvesters that stopped (e.g. no crystals near) get pointed at crystals again
@@ -113,14 +121,14 @@ FC.ai = (function () {
   // building would leave power short. After the list: a reactor whenever power runs short.
   function nextBuilding(s, ai) {
     var D = s.data, team = ai.team, A = D.ai, have = {};
-    myBuildings(s, team).forEach(function (b) { have[b.type] = (have[b.type] || 0) + 1; });
+    myBuildings(s, team).forEach(function (b) { var r = S.roleOf(s, b); have[r] = (have[r] || 0) + 1; });
     var need = {}, next = null;
-    for (var i = 0; i < A.buildOrder.length; i++) {
+    for (var i = 0; i < A.buildOrder.length; i++) {       // build order in roles, filled by the faction's own type
       var k = A.buildOrder[i]; need[k] = (need[k] || 0) + 1;
-      if ((have[k] || 0) < need[k]) { next = k; break; }
+      if ((have[k] || 0) < need[k]) { next = S.typeFor(s, team, "building", k); if (next) break; }
     }
     var t = s.teams[team], p = next ? D.buildings[next].power || 0 : 0;
-    if (t.powerUse - Math.min(p, 0) > t.powerGen) return "reactor";
+    if (t.powerUse - Math.min(p, 0) > t.powerGen) return S.typeFor(s, team, "building", "power");
     return next;
   }
 
@@ -137,7 +145,7 @@ FC.ai = (function () {
         if (tx - gap < 0 || ty - gap < 0 || tx + n + gap > g.w || ty + n + gap > g.h) continue;
         if (!G.areaFree(g, tx - gap, ty - gap, n + 2 * gap, n + 2 * gap) || !S.canPlace(s, type, tx, ty)) continue;
         if (!S.wouldPower(s, ai.team, type, tx, ty)) continue;      // only where the power grid reaches
-        if (type !== "refinery") return { tx: tx, ty: ty };
+        if (D.buildings[type].role !== "refinery") return { tx: tx, ty: ty };
         var x = (tx + n / 2) * g.T, y = (ty + n / 2) * g.T, score = Infinity;
         crystals.forEach(function (c) { score = Math.min(score, U.dist(x, y, c.x, c.y)); });
         if (score < bestScore) { bestScore = score; best = { tx: tx, ty: ty }; }
@@ -149,16 +157,16 @@ FC.ai = (function () {
   // A pylon on a spot linked to the grid: the one closest to `target` (a building left without power),
   // or with no target the one farthest from the base, so the grid grows outward.
   function buildPylon(s, ai, drone, base, target) {
-    var D = s.data, gap = D.ai.buildingGap, g = s.grid, T = g.T, area = S.areaOf(s, "pylon");
+    var D = s.data, gap = D.ai.buildingGap, g = s.grid, T = g.T, PYLON = S.typeFor(s, ai.team, "building", "pylon"), area = S.areaOf(s, PYLON);
     var cx = Math.floor(base.x / T), cy = Math.floor(base.y / T), R = D.ai.baseRadiusTiles, best = null, bs = Infinity;
     for (var ty = cy - R; ty <= cy + R; ty++) for (var tx = cx - R; tx <= cx + R; tx++) {
       if (tx - gap < 0 || ty - gap < 0 || tx + 1 + gap > g.w || ty + 1 + gap > g.h) continue;
-      if (!G.areaFree(g, tx - gap, ty - gap, 1 + 2 * gap, 1 + 2 * gap) || !S.canPlace(s, "pylon", tx, ty) || !S.wouldPower(s, ai.team, "pylon", tx, ty)) continue;
+      if (!G.areaFree(g, tx - gap, ty - gap, 1 + 2 * gap, 1 + 2 * gap) || !S.canPlace(s, PYLON, tx, ty) || !S.wouldPower(s, ai.team, PYLON, tx, ty)) continue;
       var x = (tx + .5) * T, y = (ty + .5) * T;
       var score = target ? Math.max(S.edgeDist(s, x, y, target) - area, 0) * 100 + S.edgeDist(s, x, y, target) : -U.dist(x, y, base.x, base.y);
       if (score < bs) { bs = score; best = { tx: tx, ty: ty }; }
     }
-    if (best) S.order(s, [drone.id], { type: "build", building: "pylon", tx: best.tx, ty: best.ty });
+    if (best) S.order(s, [drone.id], { type: "build", building: PYLON, tx: best.tx, ty: best.ty });
     return best;
   }
 
@@ -199,7 +207,7 @@ FC.ai = (function () {
     var g = s.grid, T = g.T, out = [];
     s.data.map.start.forEach(function (st) {
       if (st.team === team || !st.buildings.length) return;
-      var b = st.buildings[0], n = s.data.buildings[b.type].size, x = (b.x + n / 2) * T, y = (b.y + n / 2) * T;
+      var b = st.buildings[0], n = s.data.buildings[b.type || S.typeFor(s, st.team, "building", b.role)].size, x = (b.x + n / 2) * T, y = (b.y + n / 2) * T;
       if (!FC.fog.seenAt(s, team, x, y)) out.push({ x: x, y: y });
     });
     if (out.length) return out;

@@ -4,11 +4,12 @@
 FC.sim = (function () {
   var G = FC.grid, U = FC.util;
 
-  function newGame(data) {
-    var T = data.tuning.tile, m = data.map;
+  // opts.factions: [team 0, team 1] faction keys (data/factions.json); default Union for both.
+  function newGame(data, opts) {
+    var T = data.tuning.tile, m = data.map, fs = (opts && opts.factions) || [];
     var s = { time: 0, data: data, grid: G.create(m.w, m.h, T), nextId: 1, units: [], buildings: [], crystals: [],
               shots: [], effects: [], wrecks: [], gridLinks: [], over: null,
-              teams: [0, 1].map(function () { return { credits: data.tuning.startCredits, powerGen: 0, powerUse: 0 }; }) };
+              teams: [0, 1].map(function (i) { return { credits: data.tuning.startCredits, powerGen: 0, powerUse: 0, faction: fs[i] || "union" }; }) };
     (m.rocks || []).forEach(function (r) { G.fill(s.grid, r[0], r[1], r[2], r[3], G.ROCK); });
     var rnd = U.rng(m.seed || 1);
     (m.crystals || []).forEach(function (f) {             // a field: crystal nodes scattered in radius r tiles
@@ -19,13 +20,27 @@ FC.sim = (function () {
                           amount: data.tuning.crystalPerCluster, variant: (rnd() * data.crystalVariants) | 0 });
       }
     });
-    m.start.forEach(function (st) {
-      st.buildings.forEach(function (b) { addBuilding(s, b.type, st.team, b.x, b.y, true); });
-      st.units.forEach(function (u) { var c = G.centre(s.grid, u.x, u.y); addUnit(s, u.type, st.team, c.x, c.y); });
+    m.start.forEach(function (st) {                // start entries name a type, or a role that each team's faction fills
+      st.buildings.forEach(function (b) { addBuilding(s, b.type || typeFor(s, st.team, "building", b.role), st.team, b.x, b.y, true); });
+      st.units.forEach(function (u) { var c = G.centre(s.grid, u.x, u.y); addUnit(s, u.type || typeFor(s, st.team, "unit", u.role), st.team, c.x, c.y); });
     });
     updatePower(s);
     if (FC.fog) FC.fog.init(s);
     return s;
+  }
+
+  // The type a team's faction uses for a role ("hq", "power", "builder", "harvester", ...); null if it has none.
+  function typeFor(s, team, kind, role) {
+    var D = kind === "building" ? s.data.buildings : s.data.units, f = s.teams[team].faction;
+    for (var k in D) if (k.charAt(0) !== "_" && D[k].role === role && D[k].faction === f) return k;
+    return null;
+  }
+  function roleOf(s, e) { return (e.kind === "unit" ? s.data.units[e.type] : s.data.buildings[e.type]).role; }
+  function isAir(s, u) { return u.kind === "unit" && !!s.data.units[u.type].air; }
+  // Can unit u's weapon hit t? Aircraft only with weapon.air; ground targets unless weapon.ground is false.
+  function canHit(s, u, t) {
+    var w = s.data.units[u.type].weapon;
+    return !!w && (isAir(s, t) ? !!w.air : w.ground !== false);
   }
 
   function addUnit(s, type, team, x, y) {
@@ -70,6 +85,7 @@ FC.sim = (function () {
   // Why a team cannot start this building or unit now: null if it can.
   function blocker(s, team, kind, type) {
     var d = kind === "building" ? s.data.buildings[type] : s.data.units[type];
+    if (d.faction && d.faction !== s.teams[team].faction) return "Another faction's";
     var req = (d.requires || []).filter(function (r) { return !hasBuilt(s, team, r); });
     if (req.length) return "Needs " + req.map(function (r) { return s.data.buildings[r].name; }).join(", ");
     if (s.teams[team].credits < d.cost) return "Not enough credits";
@@ -151,7 +167,7 @@ FC.sim = (function () {
       });
     } else if (cmd.type === "attack") {
       var t = byId(s, cmd.target);
-      us.forEach(function (u) { if (s.data.units[u.type].weapon && t) { u.order = { type: "attack", target: t.id }; u.path = []; u.repath = 0; } });
+      us.forEach(function (u) { if (t && canHit(s, u, t)) { u.order = { type: "attack", target: t.id }; u.path = []; u.repath = 0; } });
     } else if (cmd.type === "harvest") {
       us.forEach(function (u) { if (s.data.units[u.type].harvester) { u.order = { type: "harvest", crystal: cmd.crystal, phase: "go" }; u.path = []; } });
     } else if (cmd.type === "build") {
@@ -187,7 +203,9 @@ FC.sim = (function () {
   }
 
   function moveTo(s, u, x, y) {
-    u.path = FC.path.find(s.grid, u.x, u.y, x, y, { hover: !!s.data.units[u.type].hover, tuning: s.data.tuning });
+    var g = s.grid;
+    if (isAir(s, u)) u.path = [{ x: U.clamp(x, 0, g.w * g.T), y: U.clamp(y, 0, g.h * g.T) }];   // aircraft fly straight
+    else u.path = FC.path.find(g, u.x, u.y, x, y, { hover: !!s.data.units[u.type].hover, tuning: s.data.tuning });
     u.goal = { x: x, y: y };
   }
 
@@ -244,7 +262,12 @@ FC.sim = (function () {
       if (!t || t.hp <= 0 || (o.auto && edgeDist(s, u.x, u.y, t) > d.sight * sightMul(s) * 1.5)) {
         u.order = o.then || { type: "idle" }; u.order.pathed = false; u.path = []; return;   // attack-move resumes
       }
-      if (edgeDist(s, u.x, u.y, t) <= d.weapon.range) { u.path = []; fire(s, u, t, dt); return; }
+      var td = edgeDist(s, u.x, u.y, t);
+      if (td < (d.weapon.minRange || 0)) {           // artillery: too close to fire, back away
+        if (!u.path.length) { var away = Math.atan2(u.y - t.y, u.x - t.x), r = d.weapon.minRange + 3; moveTo(s, u, t.x + Math.cos(away) * r, t.y + Math.sin(away) * r); }
+        follow(s, u, dt); return;
+      }
+      if (td <= d.weapon.range) { u.path = []; fire(s, u, t, dt); return; }
       u.repath = (u.repath || 0) - dt;
       if (!u.path.length || u.repath <= 0) { moveTo(s, u, t.x, t.y); u.repath = 1; }
       follow(s, u, dt);
@@ -278,8 +301,8 @@ FC.sim = (function () {
 
   // Nearest enemy within the unit's sight (null if none).
   function spot(s, u) {
-    var best = null, bd = s.data.units[u.type].sight * sightMul(s);
-    enemies(s, u.team).forEach(function (e) { var k = edgeDist(s, u.x, u.y, e); if (k < bd) { bd = k; best = e; } });
+    var best = null, bd = s.data.units[u.type].sight * sightMul(s), w = s.data.units[u.type].weapon, min = (w && w.minRange) || 0;
+    enemies(s, u.team).forEach(function (e) { var k = edgeDist(s, u.x, u.y, e); if (k < bd && k >= min && canHit(s, u, e)) { bd = k; best = e; } });
     return best;
   }
 
@@ -297,9 +320,10 @@ FC.sim = (function () {
         if (!c) { u.order = { type: "idle" }; return; }
         o.crystal = c.id; u.path = [];
       }
-      if (U.dist(u.x, u.y, c.x, c.y) < 1.6) { o.phase = "mine"; o.timer = h.harvestTime; u.path = []; return; }
+      var reach = h.reach || 1.6;                     // Siphon: mines with a beam from h.reach metres
+      if (U.dist(u.x, u.y, c.x, c.y) < reach) { o.phase = "mine"; o.timer = h.harvestTime; u.path = []; return; }
       if (!u.path.length) moveTo(s, u, c.x, c.y);
-      if (!follow(s, u, dt) && U.dist(u.x, u.y, c.x, c.y) >= 1.6) { o.phase = "mine"; o.timer = h.harvestTime; }  // as close as it gets
+      if (!follow(s, u, dt) && U.dist(u.x, u.y, c.x, c.y) >= reach) { o.phase = "mine"; o.timer = h.harvestTime; }  // as close as it gets
     } else if (o.phase === "mine") {
       o.timer -= dt;
       if (o.timer > 0) return;
@@ -307,7 +331,7 @@ FC.sim = (function () {
       if (k) { k.amount -= take; u.carry += take; }
       o.phase = u.carry > 0 ? "return" : "go"; u.path = [];
     } else if (o.phase === "return") {
-      var r = nearest(s.buildings.filter(function (b) { return b.team === u.team && b.type === "refinery" && working(s, b); }), u.x, u.y);
+      var r = nearest(s.buildings.filter(function (b) { return b.team === u.team && roleOf(s, b) === "refinery" && working(s, b); }), u.x, u.y);
       if (!r) return;                              // wait with the load until there is a refinery
       if (edgeDist(s, u.x, u.y, r) <= 1.5) { o.phase = "unload"; o.timer = h.unloadTime; o.refinery = r.id; u.path = []; return; }
       if (!u.path.length) moveTo(s, u, r.x + r.size * s.grid.T / 2 + 1, r.y);   // the dock is on the +x side
@@ -329,7 +353,7 @@ FC.sim = (function () {
   function follow(s, u, dt) {
     if (!u.path.length) return false;
     var d = s.data.units[u.type], p = u.path[0], dx = p.x - u.x, dy = p.y - u.y, L = Math.hypot(dx, dy);
-    var here = G.tileOf(s.grid, u.x, u.y), stepLen = d.speed * dt * G.slow(s.grid, here.tx, here.ty, d.hover, s.data.tuning);
+    var here = G.tileOf(s.grid, u.x, u.y), stepLen = d.speed * dt * (d.air ? 1 : G.slow(s.grid, here.tx, here.ty, d.hover, s.data.tuning));
     u.facing = U.angleTo(u.facing, Math.atan2(dy, dx), 8 * dt);
     if (L <= stepLen) { u.x = p.x; u.y = p.y; u.path.shift(); return true; }
     u.x += dx / L * stepLen; u.y += dy / L * stepLen;
@@ -341,6 +365,7 @@ FC.sim = (function () {
     var us = s.units;
     for (var i = 0; i < us.length; i++) for (var j = i + 1; j < us.length; j++) {
       var a = us[i], b = us[j], ra = s.data.units[a.type].radius, rb = s.data.units[b.type].radius;
+      if (!s.data.units[a.type].air !== !s.data.units[b.type].air) continue;   // aircraft pass over ground units
       var dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = (ra + rb) * .8;
       if (d >= min) continue;
       if (d < 1e-6) { dx = 1; dy = 0; d = 1; }
@@ -350,7 +375,7 @@ FC.sim = (function () {
   }
   function nudge(s, u, dx, dy) {
     var t = G.tileOf(s.grid, u.x + dx, u.y + dy);
-    if (G.walkable(s.grid, t.tx, t.ty, s.data.units[u.type].hover)) { u.x += dx; u.y += dy; }
+    if (isAir(s, u) ? G.inside(s.grid, t.tx, t.ty) : G.walkable(s.grid, t.tx, t.ty, s.data.units[u.type].hover)) { u.x += dx; u.y += dy; }
   }
 
   function fire(s, u, t, dt) {
@@ -358,22 +383,61 @@ FC.sim = (function () {
     u.facing = U.angleTo(u.facing, want, 8 * dt);
     if (u.cooldown > 0 || Math.abs(Math.atan2(Math.sin(want - u.facing), Math.cos(want - u.facing))) > .3) return;
     u.cooldown = w.cooldown;
-    if (w.kind === "rail") {                       // instant hit, drawn as a fading beam
-      damage(s, t, w.damage * vet(s).damage[u.rank], u.id);
-      s.effects.push({ kind: "beam", team: u.team, x: u.x, y: u.y, tx: t.x, ty: t.y, t: 0, life: .18 });
-    } else {                                       // plasma bolt travels to where the target is now
-      s.shots.push({ kind: "plasma", team: u.team, x: u.x, y: u.y, tx: t.x, ty: t.y, target: t.id, damage: w.damage * vet(s).damage[u.rank], from: u.id, speed: 30 });
+    var dmg = w.damage * vet(s).damage[u.rank], z0 = alt(s, u), z1 = alt(s, t);
+    if (w.pierce) pierce(s, u, t, w, dmg);
+    else if (w.kind === "rail" || w.kind === "arc") {   // instant hit, drawn as a fading beam (arc: a jagged one)
+      damage(s, t, dmg, u.id);
+      s.effects.push({ kind: "beam", arc: w.kind === "arc", team: u.team, x: u.x, y: u.y, tx: t.x, ty: t.y, z0: z0, z1: z1, t: 0, life: .18 });
+      if (w.chain) chain(s, u, t, w, dmg);
+    } else {                                       // a shot travels to where the target is now (homing: follows it)
+      s.shots.push({ kind: w.kind, team: u.team, x: u.x, y: u.y, tx: t.x, ty: t.y, target: t.id, damage: dmg, from: u.id, speed: SHOT_SPEED[w.kind] || 30,
+                     homing: !!w.homing, splash: w.splash || 0, air: isAir(s, t), z0: z0, z1: z1, len0: Math.max(1, U.dist(u.x, u.y, t.x, t.y)) });
     }
+  }
+  var SHOT_SPEED = { plasma: 30, bolt: 34, shell: 40, rocket: 22, missile: 26 };
+  var CRATERS = { plasma: 1, shell: 1, rocket: 1 };          // shots that scar the ground where they land
+  // Height a shot or beam leaves / meets a thing at (aircraft fly at units.air metres).
+  function alt(s, e) { return e.kind === "unit" ? (s.data.units[e.type].air || 0) + 1.2 : 1; }
+
+  // Arc: the hit jumps on to up to w.chain more enemies the weapon can hit, each within w.chainRange
+  // of the last one hit, at w.chainDamage of the damage.
+  function chain(s, u, t, w, dmg) {
+    var hit = [t.id], last = t, all = enemies(s, u.team);
+    for (var i = 0; i < w.chain; i++) {
+      var next = null, bd = w.chainRange;
+      all.forEach(function (e) { if (hit.indexOf(e.id) >= 0 || e.hp <= 0 || !canHit(s, u, e)) return; var k = edgeDist(s, last.x, last.y, e); if (k < bd) { bd = k; next = e; } });
+      if (!next) return;
+      damage(s, next, dmg * (w.chainDamage || 1), u.id);
+      s.effects.push({ kind: "beam", arc: true, team: u.team, x: last.x, y: last.y, tx: next.x, ty: next.y, z0: alt(s, last), z1: alt(s, next), t: 0, life: .18 });
+      hit.push(next.id); last = next;
+    }
+  }
+
+  // Lance: a beam out to full range through the target that hits every enemy it can hit on the line.
+  function pierce(s, u, t, w, dmg) {
+    var a = Math.atan2(t.y - u.y, t.x - u.x), ex = u.x + Math.cos(a) * w.range, ey = u.y + Math.sin(a) * w.range;
+    enemies(s, u.team).forEach(function (e) {
+      if (!canHit(s, u, e)) return;
+      var px = e.x - u.x, py = e.y - u.y, along = px * Math.cos(a) + py * Math.sin(a), off = Math.abs(-px * Math.sin(a) + py * Math.cos(a));
+      var half = e.kind === "building" ? e.size * s.grid.T / 2 : s.data.units[e.type].radius;
+      if (along >= 0 && along <= w.range + half && off <= half + .6) damage(s, e, dmg, u.id);
+    });
+    s.effects.push({ kind: "beam", team: u.team, x: u.x, y: u.y, tx: ex, ty: ey, z0: alt(s, u), z1: 1, t: 0, life: .3 });
   }
 
   function stepShots(s, dt) {
     s.shots = s.shots.filter(function (p) {
+      var t = byId(s, p.target);
+      if (p.homing && t && t.hp > 0) { p.tx = t.x; p.ty = t.y; }
       var dx = p.tx - p.x, dy = p.ty - p.y, L = Math.hypot(dx, dy), st = p.speed * dt;
       if (L > st) { p.x += dx / L * st; p.y += dy / L * st; return true; }
-      var t = byId(s, p.target);
+      p.x = p.tx; p.y = p.ty;
       if (t && t.hp > 0 && edgeDist(s, p.tx, p.ty, t) < 1.5) damage(s, t, p.damage, p.from);
-      crater(s, p.tx, p.ty);
-      s.effects.push({ kind: "burst", team: p.team, x: p.tx, y: p.ty, t: 0, life: .3 });
+      if (p.splash) enemies(s, p.team).forEach(function (e) {     // splash: half damage to others on the same level
+        if (e !== t && isAir(s, e) === p.air && edgeDist(s, p.tx, p.ty, e) < p.splash) damage(s, e, p.damage / 2, p.from);
+      });
+      if (!p.air && CRATERS[p.kind]) crater(s, p.tx, p.ty);
+      s.effects.push({ kind: "burst", team: p.team, x: p.tx, y: p.ty, z: p.air ? p.z1 : 0, size: p.splash ? p.splash / 2 : 0, t: 0, life: .3 });
       return false;
     });
   }
@@ -458,5 +522,5 @@ FC.sim = (function () {
 
   return { newGame: newGame, addUnit: addUnit, addBuilding: addBuilding, canPlace: canPlace, byId: byId, blocker: blocker,
            order: order, produce: produce, spot: spot, updatePower: updatePower, cancel: cancel, step: step, lowPower: lowPower, edgeDist: edgeDist, hasBuilt: hasBuilt, damage: damage, gainXp: gainXp,
-           working: working, wouldPower: wouldPower, needsPower: needsPower, areaOf: areaOf, daylight: daylight, sightMul: sightMul, crater: crater, addWreck: addWreck };
+           working: working, wouldPower: wouldPower, typeFor: typeFor, roleOf: roleOf, isAir: isAir, canHit: canHit, needsPower: needsPower, areaOf: areaOf, daylight: daylight, sightMul: sightMul, crater: crater, addWreck: addWreck };
 })();
