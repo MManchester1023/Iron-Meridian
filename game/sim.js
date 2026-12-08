@@ -31,7 +31,7 @@ FC.sim = (function () {
   function addUnit(s, type, team, x, y) {
     var d = s.data.units[type];
     var u = { id: s.nextId++, kind: "unit", type: type, team: team, x: x, y: y, hp: d.hp, maxHp: d.hp,
-              facing: team === 0 ? Math.PI / 4 : -3 * Math.PI / 4, order: { type: "idle" }, path: [], cooldown: 0, carry: 0 };
+              facing: team === 0 ? Math.PI / 4 : -3 * Math.PI / 4, order: { type: "idle" }, path: [], cooldown: 0, carry: 0, xp: 0, rank: 0 };
     s.units.push(u);
     return u;
   }
@@ -302,10 +302,10 @@ FC.sim = (function () {
     if (u.cooldown > 0 || Math.abs(Math.atan2(Math.sin(want - u.facing), Math.cos(want - u.facing))) > .3) return;
     u.cooldown = w.cooldown;
     if (w.kind === "rail") {                       // instant hit, drawn as a fading beam
-      damage(s, t, w.damage);
+      damage(s, t, w.damage * vet(s).damage[u.rank], u.id);
       s.effects.push({ kind: "beam", team: u.team, x: u.x, y: u.y, tx: t.x, ty: t.y, t: 0, life: .18 });
     } else {                                       // plasma bolt travels to where the target is now
-      s.shots.push({ kind: "plasma", team: u.team, x: u.x, y: u.y, tx: t.x, ty: t.y, target: t.id, damage: w.damage, speed: 30 });
+      s.shots.push({ kind: "plasma", team: u.team, x: u.x, y: u.y, tx: t.x, ty: t.y, target: t.id, damage: w.damage * vet(s).damage[u.rank], from: u.id, speed: 30 });
     }
   }
 
@@ -314,13 +314,31 @@ FC.sim = (function () {
       var dx = p.tx - p.x, dy = p.ty - p.y, L = Math.hypot(dx, dy), st = p.speed * dt;
       if (L > st) { p.x += dx / L * st; p.y += dy / L * st; return true; }
       var t = byId(s, p.target);
-      if (t && t.hp > 0 && edgeDist(s, p.tx, p.ty, t) < 1.5) damage(s, t, p.damage);
+      if (t && t.hp > 0 && edgeDist(s, p.tx, p.ty, t) < 1.5) damage(s, t, p.damage, p.from);
       s.effects.push({ kind: "burst", team: p.team, x: p.tx, y: p.ty, t: 0, life: .3 });
       return false;
     });
   }
 
-  function damage(s, t, n) { t.hp -= n; }
+  // ---- veterancy: the unit that lands the killing hit gains the victim's cost as xp ----
+  function vet(s) { return s.data.tuning.veterancy; }
+
+  function damage(s, t, n, fromId) {
+    if (t.hp <= 0) return;
+    if (t.kind === "unit") n *= vet(s).damageTaken[t.rank];
+    t.hp -= n;
+    if (t.hp > 0 || fromId == null) return;
+    var k = byId(s, fromId);
+    if (k && k.kind === "unit" && k.hp > 0 && k.team !== t.team)
+      gainXp(s, k, (t.kind === "unit" ? s.data.units[t.type] : s.data.buildings[t.type]).cost);
+  }
+
+  // Ranks come at xp of (own cost x vet.xp[rank]): 1x, 2x, 4x by default.
+  function gainXp(s, u, n) {
+    var v = vet(s), cost = s.data.units[u.type].cost;
+    u.xp += n;
+    while (u.rank < v.xp.length && u.xp >= v.xp[u.rank] * cost) u.rank++;
+  }
 
   function cleanup(s) {
     s.units = s.units.filter(function (u) {
@@ -342,5 +360,5 @@ FC.sim = (function () {
   }
 
   return { newGame: newGame, addUnit: addUnit, addBuilding: addBuilding, canPlace: canPlace, byId: byId, blocker: blocker,
-           order: order, produce: produce, spot: spot, updatePower: updatePower, cancel: cancel, step: step, lowPower: lowPower, edgeDist: edgeDist, hasBuilt: hasBuilt };
+           order: order, produce: produce, spot: spot, updatePower: updatePower, cancel: cancel, step: step, lowPower: lowPower, edgeDist: edgeDist, hasBuilt: hasBuilt, damage: damage, gainXp: gainXp };
 })();

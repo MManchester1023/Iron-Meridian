@@ -137,7 +137,7 @@ FC.ui = (function () {
 
   function refreshPanel(force) {
     var ids = selectedUnits(), b = selectedBuilding(), team = state.teams[TEAM];
-    var key = ids.join(",") + "|" + (b ? b.id + ":" + b.built + ":" + b.queue.map(function (q) { return q.type + Math.floor(q.progress * 20); }).join(",") : "") +
+    var key = ids.map(function (id) { var u = S.byId(state, id); return id + (u && u.rank ? "r" + u.rank : ""); }).join(",") + "|" + (b ? b.id + ":" + b.built + ":" + b.queue.map(function (q) { return q.type + Math.floor(q.progress * 20); }).join(",") : "") +
               "|" + Math.floor(team.credits) + "|" + ui.placing + "|" + state.buildings.length;
     if (!force && key === lastKey) return;
     lastKey = key;
@@ -157,6 +157,8 @@ FC.ui = (function () {
       var counts = {};
       ids.forEach(function (id) { var t = S.byId(state, id).type; counts[t] = (counts[t] || 0) + 1; });
       title.textContent = Object.keys(counts).map(function (t) { return counts[t] + " × " + D.units[t].name; }).join(", ");
+      var one = ids.length === 1 && S.byId(state, ids[0]);
+      if (one && one.rank) title.textContent += " (" + D.tuning.veterancy.names[one.rank] + ")";
     } else if (b) {
       var bd = D.buildings[b.type];
       title.textContent = bd.name + (b.built < 1 ? " (building " + Math.floor(b.built * 100) + "%)" : "");

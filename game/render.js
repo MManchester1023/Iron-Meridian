@@ -119,6 +119,19 @@ FC.render = (function () {
     if (e.kind === "building" && e.built < 1) { ctx.fillStyle = "#7fd8ff"; ctx.fillRect(x, y + 4, Math.round(w * e.built), 2); }
   }
 
+  // Veterancy rank: one gold chevron per rank, left of the health bar.
+  function chevrons(ctx, e, b) {
+    var x = Math.round(b.x + b.w / 2 - 11) - 8, y = Math.round(b.y - 6);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(0,0,0,.7)";
+    for (var pass = 0; pass < 2; pass++) {
+      for (var i = 0; i < e.rank; i++) {
+        var cy = y + 4 - i * 3;
+        ctx.beginPath(); ctx.moveTo(x - 3, cy - 2); ctx.lineTo(x, cy + 1); ctx.lineTo(x + 3, cy - 2); ctx.stroke();
+      }
+      ctx.lineWidth = 1; ctx.strokeStyle = "#ffd24a";
+    }
+  }
+
   function draw(ctx, view, s, ui) {
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = "#15161a"; ctx.fillRect(0, 0, view.w, view.h);
@@ -144,7 +157,7 @@ FC.render = (function () {
       if (e.kind === "unit") b = drawSprite(ctx, e.type + "_t" + e.team, U.dirIndex(e.facing), p.x, p.y);
       else if (e.kind === "building") b = drawSprite(ctx, e.type + "_t" + e.team, 0, p.x, p.y, e.built < 1 ? Math.max(.05, e.built) : undefined);
       else { ctx.globalAlpha = .45 + .55 * U.clamp(e.amount / D.tuning.crystalPerCluster, 0, 1); b = drawSprite(ctx, "crystal" + e.variant, 0, p.x, p.y); ctx.globalAlpha = 1; }
-      if (b && e.kind !== undefined && !e.ghost && (sel[e.id] || (e.hp !== undefined && e.hp < e.maxHp))) bars.push([e, b]);
+      if (b && e.kind !== undefined && !e.ghost && (sel[e.id] || (e.hp !== undefined && e.hp < e.maxHp) || e.rank)) bars.push([e, b, sel[e.id] || e.hp < e.maxHp]);
     });
     // shots and effects
     s.shots.forEach(function (p) {
@@ -172,7 +185,7 @@ FC.render = (function () {
     });
     ctx.lineWidth = 1;
     drawFog(ctx, view, s);
-    bars.forEach(function (q) { hpBar(ctx, view, q[0], q[1]); });
+    bars.forEach(function (q) { if (q[2]) hpBar(ctx, view, q[0], q[1]); if (q[0].rank) chevrons(ctx, q[0], q[1]); });
     // build placement ghost
     if (ui.placing && ui.mouseWorld) {
       var d = D.buildings[ui.placing], T = D.tuning.tile, t = placeTile(ui.placing, ui.mouseWorld);
