@@ -4,7 +4,7 @@ A Generals-style RTS, skirmish only for now, (base building, builder units, powe
 set in the future. **Everything here is a first proposal for Mat to accept, change or throw out.**
 
 ## Stack (copied from HumanZ, not yet confirmed for this project)
-- `build.py` (Python, numpy, Pillow) builds models from boxes, cylinders, ellipsoids and cones and runs `rt.c`.
+- `build.py` (Python, numpy, Pillow) builds models from boxes, triangles, cylinders, ellipsoids and cones and runs `rt.c`.
 - `rt.c` (gcc) ray traces them into 32-direction sprite sheets (buildings: 1 direction).
   Added here: PANEL (hull plates) and GLOW (unlit lights) textures, and an optional `ndir` argument.
 - Game: plain JavaScript on a 2D canvas, built into one file, `out/index.html`, with no external requests.
