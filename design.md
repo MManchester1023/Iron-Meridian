@@ -38,6 +38,21 @@ Generals has three asymmetric sides. Three possible future versions:
 | Enemy AI | Yes, one that builds, harvests and attacks |
 | Modes | Skirmish only for now (no campaign) |
 | Sprite scale | 16 px per metre is fine for now |
+| Twists on the Generals formula (2026-12-07) | Yes, all five below. Details are proposals |
+
+## The five twists (accepted 2026-12-07; the details are proposals)
+1. **The General is on the field.** The commander is one unit (a command walker or dropship). Powers work only within its
+   range, and it earns promotion points from what happens near it. If it dies, powers lock until a new one is built.
+   *Open:* what the unit is per faction, power range, rebuild cost and time, whether the AI gets one.
+2. **Salvage and stolen tech.** Dead units and buildings leave wrecks. Drones recycle them for credits, or haul one to a
+   lab to unlock that enemy unit type. *Open:* the share of cost recycled, how long wrecks last, which units can be stolen.
+3. **Power runs through a grid.** Reactors power buildings in range, chained by relay pylons; cut a relay and that part
+   of the base goes dark. The factions could differ (wired, broadcast, grown). *Open:* ranges, and what an unpowered
+   building does (stops, or runs at half speed like low power today).
+4. **A fast-spinning planet.** A day/night cycle every few minutes: sight drops at night, cloaked or burrowing units
+   get stronger, solar power fades. *Open:* cycle length, night sight multiplier, who uses solar power.
+5. **The ground keeps scars.** Plasma leaves craters that slow units; walkers can climb wreck piles that hover tanks
+   cannot cross. *Open:* crater size and slow, whether craters fade, how this joins up with salvage wrecks.
 
 ## Reference
 - `units.md` (Mat): the USA-style roster (units, abilities, upgrades) to give future twists to. Read it before designing faction rosters.
