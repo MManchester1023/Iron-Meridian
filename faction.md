@@ -6,8 +6,8 @@ factions, with a few unique to each, so the sides are roughly equal but play dif
 the best vehicles and the alien faction has the best aircraft. Commander abilities are unique to each faction.
 
 **Decided (Mat, 2026-12-07):** the faction names (Union, Veyr, Axiom) and the unit names stay as written. The first
-roles to build are listed under "Build order" below. Union drops the units.md Stealth Fighter, and its air force is
-helicopters. Buildings follow the same rule as units: mirrored core buildings plus a few unique ones per faction.
+roles to build are listed under "Build order" below. Union drops the units.md Stealth Fighter but keeps
+helicopters and jets. Buildings follow the same rule as units: mirrored core buildings plus a few unique ones per faction.
 Abilities, numbers and the building names are still proposals. Costs are rough bands to keep the factions equal, not
 tuned numbers.
 
@@ -92,7 +92,7 @@ Battle Drone from `units.md`), and the unique units below are all vehicles.
 | Vehicle add-ons | Scout / Battle Drone | Scout / Battle Drone | Scout Drone sees stealthed units; Battle Drone shoots infantry and repairs its host | | Drone Armour |
 
 The units.md Stealth Fighter is dropped: stealth aircraft go to Veyr, so that aircraft stay Veyr's strength. Union's
-air force is helicopters (Mat): the Hornet gunship and the Hauler dropship.
+air force (Mat): helicopters (Hornet gunship, Hauler dropship) and jets (Falcon fighter, Lancet bomber).
 
 **Faction upgrades** (researched at the Union tech building, the units.md Strategy Center):
 - **Composite Armour:** +25% hull for the vehicles marked above.
