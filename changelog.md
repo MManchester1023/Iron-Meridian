@@ -17,3 +17,4 @@
 - 2026-12-07 faction.md: faction 3 is now Axiom, a rogue-AI robot army (Mat's pick, replacing the Swarm): infantry and holding ground, Backups and Networked traits, Recompiler / Assimilator / Mimic, the Architect General, System Override superweapon.
 - 2026-12-07 faction.md: Axiom keeps Networked only (Mat: Backups too strong). The Recompiler becomes the Node Walker (a walking relay) and Restore Point becomes Network Surge (proposals).
 - 2026-12-07 faction.md: Node Walker and Network Surge accepted (Mat). Veyr filled in: a full roster table with each unit's ability and upgrade, a Warden Spire base defence, faction upgrades, and Singularity Projector details (cost, timer, effect, counterplay, night bonus).
+- 2026-12-07 faction.md: Union and Axiom get full roster tables like Veyr's (role, unit, what it does, ability, upgrade; Union's from units.md), defences, faction upgrades, and superweapon details for the Firestorm Silo and System Override.

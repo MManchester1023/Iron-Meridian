@@ -59,24 +59,38 @@ and the most forgiving to play.
 **Strength: vehicles.** All Union vehicles can be given armour and drone upgrades (Composite Armour, Scout Drone,
 Battle Drone from `units.md`), and the unique units below are all vehicles.
 
-| units.md unit | Union unit | Notes |
-|---|---|---|
-| Ranger | Exo-Trooper | Already built: rail rifle, anti-infantry |
-| Missile Defender | Lancer | Anti-tank and anti-air missiles; laser lock (units.md) |
-| Pathfinder | Marksman | Long-range sniper, stealthed while standing still |
-| Colonel Burton | "Breaker" commando | Demolition charges (timed / remote), knife attack, one at a time |
-| Construction Dozer | Builder Rig | Builds and repairs; *clears craters and wrecks* (terrain scars) |
-| Humvee | Strike Rover | Fast, 5 seats, passengers fire out; TOW upgrade adds anti-air |
-| Ambulance | Medevac Crawler | Heals infantry; its repair kit also restores vehicles shut down by EMP (the Axiom counter) |
-| Crusader tank | Bulldog tank | Main battle tank, armour upgrade |
-| Paladin tank | Bastion tank | Laser point defence shoots down missiles and bolts |
-| Tomahawk | Hammerfall launcher | Long-range rockets |
-| Chinook | Hauler dropship | Transport; can also carry crystals |
-| Comanche | Hornet gunship | Cannon, rocket pod upgrade with a Fire Rockets barrage |
-| Raptor | Falcon jet | Fighter: missiles against air and ground |
-| Stealth Fighter | (dropped) | Stealth goes to Veyr, to keep aircraft their strength |
-| Aurora | Lancet bomber | Can't be hit on the way in; slow and exposed on the way out |
-| Scout / Battle Drone | Scout / Battle Drone | Vehicle add-ons, unchanged |
+**Full roster** (abilities and upgrades from `units.md` where it has them, renamed for the future):
+
+| Role | units.md unit | Union unit | What it does | Ability | Upgrade |
+|---|---|---|---|---|---|
+| Builder | Construction Dozer | Builder Rig | Tracked builder, built at the HQ; builds and repairs | Clear Scars: flattens craters and wrecks in an area (was Clear Mines) | |
+| Harvester | (Chinook role) | Crystal Hauler | Tracked crystal truck, the toughest harvester of the three | | Reinforced Hopper: +25% load |
+| Basic infantry | Ranger | Exo-Trooper | Already built: rail rifle, anti-infantry, good at clearing garrisons | Flashbang: stuns infantry in a small area | Advanced Training |
+| Anti-tank / anti-air infantry | Missile Defender | Lancer | Slow; missiles against vehicles and aircraft | Laser Lock: 3 s lock-on, then extra accuracy (units.md) | Advanced Training |
+| Sniper or scout infantry | Pathfinder | Marksman | Long-range sniper rifle, stealthed while standing still | | Advanced Training |
+| Hero | Colonel Burton | "Breaker" commando | Fast, stealthy, one at a time | Knife Attack, Timed Charge, Remote Charge, Detonate (units.md) | Advanced Training |
+| Fast scout vehicle | Humvee | Strike Rover | Fast, 5 seats, passengers fire out | Evacuate | TOW Missiles (adds anti-air), Scout / Battle Drone |
+| Support / healer | Ambulance | Medevac Crawler | Heals infantry; its repair kit restarts vehicles shut down by EMP (the Axiom counter) | Clean Area: clears EMP and plague effects | Scout / Battle Drone |
+| Main battle unit | Crusader | Bulldog tank | Fast for its weight, 120 mm cannon | | Composite Armour, Scout / Battle Drone |
+| Heavy unit | Paladin | Bastion tank | Heavy cannon plus a laser that shoots down missiles and plasma bolts | | Composite Armour, Scout / Battle Drone |
+| Heavy unit (walker) | (none) | Strider Mech | Already built: two-legged rail walker that climbs wrecks | | Composite Armour |
+| Artillery | Tomahawk | Hammerfall launcher | Long-range rockets, weak up close | | Scout / Battle Drone, Advanced Training |
+| Transport | Chinook | Hauler dropship | 8 seats (vehicles take 3); can also carry crystals | Evacuate, Combat Drop (units.md) | |
+| Gunship | Comanche | Hornet gunship | Nose cannon against infantry; reloads in the air | Fire Rockets (after the upgrade, 1 min cooldown) | Rocket Pods, Advanced Training |
+| Fighter | Raptor | Falcon jet | Fast missiles against air and ground, light armour | | Laser-Guided Missiles (+25% damage) |
+| Bomber | Aurora | Lancet bomber | Can't be hit on the way in; slow and exposed on the way out | | Advanced Training |
+| Anti-air defence | (none) | Flak Tower | Flak cannon, strong against aircraft | | |
+| Base defence | (none) | Bunker | Infantry garrison; up to 4 troopers fire out | | |
+| Vehicle add-ons | Scout / Battle Drone | Scout / Battle Drone | Scout Drone sees stealthed units; Battle Drone shoots infantry and repairs its host | | Drone Armour |
+
+The units.md Stealth Fighter is dropped: stealth aircraft go to Veyr, so that aircraft stay Veyr's strength.
+
+**Faction upgrades** (researched at the Union tech building, the units.md Strategy Center):
+- **Composite Armour:** +25% hull for the vehicles marked above.
+- **Advanced Training:** units gain veterancy twice as fast (units.md).
+- **Laser-Guided Missiles:** +25% damage for the Falcon (units.md).
+- **Drone Armour:** tougher Scout and Battle Drones (units.md Scout Armour).
+- **Floodlights:** vehicle headlights and floodlight towers (see the night twist below).
 
 **Unique units (vehicles):**
 - **Juggernaut:** a super-heavy tank with twin cannons and a machine-gun turret. It crushes wrecks and infantry. Only one
@@ -100,8 +114,15 @@ Battle Drone from `units.md`), and the unique units below are all vehicles.
 - *Armour Drop:* two Bulldog tanks parachute in near the Marshal.
 - *Fuel-Air Bomb:* one huge blast; it also flattens wrecks and leaves a big crater.
 
-**Superweapon: Firestorm Silo.** A cluster missile that splits into twelve warheads over the target area. It leaves
-craters everywhere and sets the ground on fire.
+**Superweapon: Firestorm Silo** (a armoured launch silo with a sliding roof). Details proposed:
+- **Cost and timer:** $5000, then a 6-minute charge, the same as the other two factions. Both players see the
+  countdown once it's built.
+- **Effect:** a missile flies in and splits into twelve warheads over a 25 m circle. Each warhead hits hard where it
+  lands; together they flatten most buildings and wreck any army caught in the circle.
+- **Leaves scars:** every warhead leaves a crater, and the ground burns for 20 s, hurting anything that walks through.
+- **Counterplay:** the warheads land in a spread, so units that scatter lose less. A Bastion tank's point-defence laser
+  can shoot down one warhead in its range.
+- **Warning:** a red target marker shows for 5 s before impact.
 
 ---
 
@@ -191,12 +212,33 @@ defence, and one faction-wide trait (Mat: Networked only; Backups dropped as too
 **Gap:** no fighters or bombers, and all its vehicles walk, so it's slower than Union tanks. Its anti-air is
 Railgunners, Lattice Towers and Drone Swarms.
 
-Core units as in the table. Notes:
-- **Sentry Frames:** come as a squad of 3. A squad that ranks up adds a fourth frame.
-- **Watcher:** long sight; can plant hidden sensor nodes that see through fog.
-- **Prototype Zero:** hero who can overload one enemy vehicle and take control of it for 20 s.
-- **Assembler:** builder that can also repair other Axiom units.
-- **Arbiter:** main battle unit; a four-legged walker tank that climbs wrecks.
+**Full roster:**
+
+| Role | Axiom unit | What it does | Ability | Upgrade |
+|---|---|---|---|---|
+| Builder | Assembler | Spider bot; builds, and repairs other Axiom units and buildings | Scrap Collect: takes a few credits from a wreck | |
+| Harvester | Extractor | Walking drill; slow but climbs wrecks, so its route is never blocked | Anchor: plants itself and mines faster, can't move | Twin Drill: mines faster |
+| Basic infantry | Sentry Frames | Squad of 3 robot soldiers with pulse rifles; a squad that ranks up adds a fourth | Brace: no movement, +30% armour | Hardened Frames: +20% hull |
+| Anti-tank / anti-air infantry | Railgunner | Heavy rail cannon against vehicles and aircraft; the best anti-air infantry of the three | Overcharge: one shot at double damage, then a long reload | Hardened Frames |
+| Sniper or scout infantry | Watcher | Long sight | Sensor Node: plants a hidden node that sees through fog (3 at a time) | |
+| Hero | Prototype Zero | Fast combat frame with a blade and a rail pistol, one at a time | Overload: takes control of one enemy vehicle for 20 s; Reboot: full repair once per minute | |
+| Fast scout vehicle | Skitter | Fast spider with a twin pulse gun, against infantry | Leap: jumps over a wall or a line of units | |
+| Support / healer | Repair Spider | Repairs robots and vehicles nearby (Axiom has no living infantry) | Patch: repairs one unit instantly | |
+| Main battle unit | Arbiter | Four-legged walker tank, climbs wrecks | Lock Legs: +20% range, can't move | Reactive Plating: +25% hull |
+| Heavy unit | Titan Frame | Big two-armed walker with a heavy rail cannon and a flak arm | | Reactive Plating |
+| Artillery | Vector Battery | Sets up to fire guided shells that adjust for moving targets | Deploy / Undeploy | Targeting Uplink: +30% range while Networked |
+| Transport | Carrier Crawler | Six-legged carrier, 8 seats; climbs wrecks | Unload | Reactive Plating |
+| Gunship | Drone Swarm | A flying cloud of small drones; spread out, so splash damage hurts it most | Swarm Split: splits into two smaller swarms | Drone Plating |
+| Fighter | none (the gap) | | | |
+| Bomber | none (the gap) | | | |
+| Anti-air defence | Lattice Tower | Rail anti-air tower; the strongest of the three, longest range inside the grid | | |
+| Base defence | Sentinel Turret | Pulse turret that unfolds from the ground; hidden until it fires | | |
+
+**Faction upgrades** (researched at the Axiom tech building):
+- **Hardened Frames:** +20% hull for infantry.
+- **Reactive Plating:** +25% hull for walkers.
+- **Mesh Protocol:** the Networked bonus reaches 50% further past the grid's edge.
+- **Advanced Training:** units gain veterancy twice as fast.
 
 **Unique units:**
 - **Node Walker:** a walking relay that carries the power grid and the Networked bonus with the army. It's slow and
@@ -220,8 +262,15 @@ Core units as in the table. Notes:
 - *Network Surge:* for 15 s the Networked bonus doubles, and it reaches every Axiom unit on the map, in the grid or not.
   (Replaces Restore Point; Mat accepted.)
 
-**Superweapon: System Override.** A pulse that shuts down every enemy unit and building in a large area for 20 s,
-with no power, no firing and no moving, while Axiom units in the area are hit by nothing.
+**Superweapon: System Override** (a tall antenna array on a server block). Details proposed:
+- **Cost and timer:** $5000, then a 6-minute charge, the same as the other two factions. Both players see the
+  countdown once it's built.
+- **Effect:** a pulse over a 30 m circle. For 20 s every enemy unit and building inside shuts down: no power, no
+  firing, no moving. It does no damage itself; Axiom has 20 s to destroy what it can.
+- **Leaves no scars:** nothing is destroyed by the pulse, so it leaves no craters or wrecks of its own.
+- **Counterplay:** units outside the circle can still fight; Union's Medevac Crawler can restart vehicles early.
+  Veyr's Phase Shift makes units untouchable but leaves them shut down.
+- **Warning:** the target area flickers for 5 s before the pulse.
 
 ---
 
