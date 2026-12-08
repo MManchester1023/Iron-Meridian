@@ -56,6 +56,7 @@ Generals has three asymmetric sides. Three possible future versions:
    cannot cross. *Open:* crater size and slow, whether craters fade, how this joins up with salvage wrecks.
 
 ## Reference
+- `faction.md`: the three factions (draft): balance rules, the core roles side by side, unique units, Generals and superweapons.
 - `units.md` (Mat): the USA-style roster (units, abilities, upgrades) to give future twists to. Read it before designing faction rosters.
 
 ## Still open
