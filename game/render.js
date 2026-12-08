@@ -235,6 +235,11 @@ FC.render = (function () {
         ctx.strokeStyle = "rgba(210,210,210,.55)"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x - Math.cos(ang) * tl, a.y + Math.sin(ang) * tl * sinE); ctx.stroke();
         ctx.fillStyle = k === "rocket" ? "#ffb050" : "#fff4c0"; ctx.fillRect(a.x - 1.5, a.y - 1.5, 3, 3);
+      } else if (k === "fpv") {                    // FPV drone: a small dark quad with four rotor dots and a red light
+        var fz = toScreen(view, p.x, p.y, z + 2 * Math.sin(Math.PI * (1 - left)));
+        ctx.fillStyle = "#2a2d33"; ctx.fillRect(fz.x - 2, fz.y - 1.5, 4, 3);
+        ctx.fillStyle = "rgba(200,205,215,.8)"; [[-3, -2], [3, -2], [-3, 2], [3, 2]].forEach(function (o) { ctx.fillRect(fz.x + o[0] - 1, fz.y + o[1] - .5, 2, 1); });
+        ctx.fillStyle = "#ff4a3a"; ctx.fillRect(fz.x - .5, fz.y - .5, 1, 1);
       } else if (k === "shell") {
         ctx.fillStyle = "#ffe08a"; ctx.fillRect(a.x - 1.5, a.y - 1.5, 3, 3);
       } else {                                     // plasma (big) and bolt (small)
@@ -274,6 +279,12 @@ FC.render = (function () {
     drawNight(ctx, view, s);
     drawFog(ctx, view, s);
     drawPowerAreas(ctx, view, s, !!ui.placing, sel);
+    if (ui.targeting) s.units.forEach(function (u) {   // ability range around the selected units that can use it
+      var a = D.units[u.type].ability; if (!sel[u.id] || u.team !== PLAYER || !a) return;
+      var c = toScreen(view, u.x, u.y);
+      ctx.strokeStyle = u.abilityCd ? "rgba(255,120,90,.35)" : "rgba(255,210,90,.55)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(c.x, c.y, a.range * ppm, a.range * ppm * sinE, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    });
     bars.forEach(function (q) { if (q[2]) hpBar(ctx, view, q[0], q[1]); if (q[0].rank) chevrons(ctx, q[0], q[1]); });
     dark.forEach(function (q) { noPower(ctx, q[0], q[1]); });
     // build placement ghost

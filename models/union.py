@@ -237,6 +237,57 @@ def helipad(team):
     return m
 
 
+def _armour(m, T, ox, oy):
+    """One powered-armour soldier body at (ox, oy): legs, torso, pack, shoulders, helmet."""
+    for sy in (-.13, .13):
+        m.tube((ox, oy + sy, .05), (ox, oy + sy, .5), .09, OLIVE_DK, tex=PANEL)
+        m.tube((ox, oy + sy, .5), (ox + .02, oy + sy, .92), .1, OLIVE, tex=PANEL)
+        m.box((ox + .05, oy + sy, .05), (.14, .08, .05), BLACK)
+    m.box((ox, oy, 1.18), (.16, .23, .28), T["trim"], tex=PANEL)          # torso
+    for sy in (-.3, .3):
+        m.ell((ox, oy + sy, 1.38), (.12, .12, .1), OLIVE, tex=PANEL)      # shoulders
+    m.ell((ox + .02, oy, 1.6), (.13, .12, .14), OLIVE, tex=PANEL)         # helmet
+
+
+def fpvteam(team, n):
+    """FPV Team: a rifleman and a goggled drone operator (quadcopter on his back).
+    n = 2 shows both, n = 1 leaves the operator alone at the centre."""
+    T = TEAMS[team]
+    m = Model()
+    if n >= 2:
+        ox, oy = 0, .4                                                    # soldier A: rifleman
+        _armour(m, T, ox, oy)
+        m.box((ox - .17, oy, 1.2), (.08, .18, .22), OLIVE_DK, tex=PANEL)  # pack
+        m.box((ox + .12, oy, 1.6), (.03, .09, .035), T["glow"], tex=GLOW)  # visor
+        m.tube((ox, oy - .28, 1.3), (ox + .2, oy - .15, 1.12), .05, OLIVE)   # arms to the rifle
+        m.tube((ox, oy + .28, 1.3), (ox + .38, oy - .02, 1.15), .05, OLIVE)
+        m.box((ox + .38, oy - .08, 1.12), (.3, .04, .05), GUN)            # rifle body
+        m.box((ox + .1, oy - .08, 1.1), (.1, .035, .09), DARK, tex=PANEL)  # stock
+        m.tube((ox + .66, oy - .08, 1.13), (ox + .95, oy - .08, 1.13), .02, GUN)   # barrel
+        m.box((ox + .45, oy - .08, 1.2), (.1, .02, .03), BLACK)           # sight
+        m.box((ox + .35, oy - .08, 1.03), (.03, .03, .08), DARK)          # magazine
+    ox, oy = 0, (-.4 if n >= 2 else 0)                                    # soldier B: operator
+    _armour(m, T, ox, oy)
+    m.box((ox + .1, oy, 1.6), (.05, .15, .05), T["glow"], tex=GLOW)       # FPV goggle band
+    m.box((ox + .08, oy, 1.68), (.03, .13, .015), BLACK)                  # goggle strap top
+    m.box((ox - .17, oy, 1.2), (.08, .18, .22), OLIVE_DK, tex=PANEL)      # pack
+    dx, dz = ox - .27, 1.25                                               # drone on the back
+    m.box((dx, oy, dz), (.12, .1, .035), DARK, tex=PANEL)                 # body
+    m.ell((dx, oy, dz + .04), (.04, .04, .02), T["glow"], tex=GLOW)       # status light
+    for ax in (-1, 1):
+        for ay in (-1, 1):
+            px, py = dx + ax * .17, oy + ay * .17
+            m.tube((dx, oy, dz), (px, py, dz + .05), .012, GUN)           # arm
+            m.cyl((px, py, dz + .06), .08, .01, STEEL)                    # rotor disc
+    m.tube((ox, oy - .28, 1.3), (ox + .18, oy - .2, 1.1), .05, OLIVE)     # arms to controller
+    m.tube((ox, oy + .28, 1.3), (ox + .22, oy + .15, 1.1), .05, OLIVE)
+    m.box((ox + .25, oy, 1.08), (.07, .13, .04), DARK, tex=PANEL)         # controller box
+    m.box((ox + .25, oy, 1.12), (.04, .08, .01), T["glow"], tex=GLOW)     # screen
+    for sy in (-.1, .1):
+        m.tube((ox + .25, oy + sy, 1.1), (ox + .3, oy + sy * 1.8, 1.32), .012, BLACK)  # antennas
+    return m
+
 UNITS = {"rig": rig, "hauler": hauler, "lancer": lancer, "bulldog": bulldog,
          "hammerfall": hammerfall, "hornet": hornet, "falcon": falcon}
 BUILDINGS = {"helipad": helipad}
+SQUADS = {"fpvteam": (fpvteam, 2)}

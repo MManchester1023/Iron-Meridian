@@ -2,7 +2,7 @@
  "_note": "Starting numbers, all guesses until a playtest. size in tiles (square), power + gives / - uses, buildTime s. faction + role: which faction builds it and its core role (faction.md Buildings); Veyr and Axiom mirror Union's numbers for now.",
  "hq":       {"name": "Command Nexus",   "faction": "union", "role": "hq",       "hp": 3000, "size": 4, "power": 5,  "cost": 0,    "buildTime": 0,  "produces": ["rig"], "sight": 18},
  "reactor":  {"name": "Fusion Reactor",  "faction": "union", "role": "power",    "hp": 800,  "size": 2, "power": 10, "cost": 500,  "buildTime": 8,  "requires": ["hq"], "sight": 8},
- "barracks": {"name": "Trooper Bay",     "faction": "union", "role": "barracks", "hp": 1000, "size": 3, "power": -2, "cost": 500,  "buildTime": 10, "requires": ["reactor"], "produces": ["trooper", "lancer"], "sight": 10},
+ "barracks": {"name": "Trooper Bay",     "faction": "union", "role": "barracks", "hp": 1000, "size": 3, "power": -2, "cost": 500,  "buildTime": 10, "requires": ["reactor"], "produces": ["trooper", "lancer", "fpvteam"], "sight": 10},
  "refinery": {"name": "Crystal Refinery","faction": "union", "role": "refinery", "hp": 1200, "size": 3, "power": -2, "cost": 1500, "buildTime": 14, "requires": ["reactor"], "freeUnit": "hauler", "sight": 10},
  "factory":  {"name": "Fabricator",      "faction": "union", "role": "factory",  "hp": 1600, "size": 4, "power": -4, "cost": 2000, "buildTime": 18, "requires": ["refinery"], "produces": ["bulldog", "walker", "hammerfall", "hauler"], "sight": 12},
  "helipad":  {"name": "Helipad",         "faction": "union", "role": "airfield", "hp": 1200, "size": 3, "power": -3, "cost": 1000, "buildTime": 12, "requires": ["factory"], "produces": ["hornet", "falcon"], "sight": 12},

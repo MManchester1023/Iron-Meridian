@@ -67,9 +67,9 @@ def jobs():
     for name, fn in units.UNITS.items():
         for t in range(TEAMS):
             j[f"{name}_t{t}"] = (OUT / "units" / f"{name}_t{t}.png", [fn(t)], ["idle"], NDIR)
-    for name, fn in units.SQUADS.items():          # squads: one row per members left, largest first
+    for name, (fn, most) in units.SQUADS.items():  # squads: one row per members left, largest first
         for t in range(TEAMS):
-            sizes = [3, 2, 1]
+            sizes = list(range(most, 0, -1))
             j[f"{name}_t{t}"] = (OUT / "units" / f"{name}_t{t}.png", [fn(t, n) for n in sizes], [str(n) for n in sizes], NDIR)
     for name, fn in buildings.BUILDINGS.items():
         for t in range(TEAMS):

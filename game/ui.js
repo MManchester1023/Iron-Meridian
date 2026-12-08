@@ -1,10 +1,10 @@
 // ui.js - mouse and keyboard input, selection, and the HTML command panel.
 // Left click / drag: select. Right click: move, attack, harvest, help build, or set a rally point.
 // Selected drone: build buttons, then click to place. Selected building: unit buttons (right click a
-// queued unit to cancel it). Arrow keys / screen edges / minimap scroll; Esc cancels placement; S stops.
+// queued unit to cancel it). Arrow keys / screen edges / minimap scroll; Esc cancels placement or targeting; S stops; F uses a selected unit's ability (then left click an enemy).
 FC.ui = (function () {
   var R = FC.render, S = FC.sim;
-  var ui = { selected: {}, placing: null, mouseWorld: null, drag: null, mouse: { x: 0, y: 0, inside: false }, keys: {}, msg: "", msgT: 0 };
+  var ui = { selected: {}, placing: null, targeting: null, mouseWorld: null, drag: null, mouse: { x: 0, y: 0, inside: false }, keys: {}, msg: "", msgT: 0 };
   var state, view, canvas, panel, top, D;
   var TEAM = 0;
 
@@ -19,7 +19,8 @@ FC.ui = (function () {
     canvas.addEventListener("mouseenter", function () { ui.mouse.inside = true; });
     window.addEventListener("keydown", function (e) {
       ui.keys[e.key.toLowerCase()] = true;
-      if (e.key === "Escape") { ui.placing = null; }
+      if (e.key === "Escape") { ui.placing = null; ui.targeting = null; }
+      if (e.key.toLowerCase() === "f" && !e.repeat && abilityUnits().length) startTargeting();
       if (e.key.toLowerCase() === "s" && !e.repeat) S.order(state, selectedUnits(), { type: "stop" });
     });
     window.addEventListener("keyup", function (e) { ui.keys[e.key.toLowerCase()] = false; });
@@ -56,6 +57,16 @@ FC.ui = (function () {
   function down(e) {
     var p = local(e), w = R.toWorld(view, p.x, p.y);
     if (e.button === 0) {
+      if (ui.targeting) {                          // ability: the next left click picks the enemy target
+        var tg = pick(p.x, p.y);
+        if (tg && tg.kind && tg.team !== TEAM && !tg.ghost) {
+          S.order(state, selectedUnits(), { type: "ability", target: tg.id });
+          state.effects.push({ kind: "marker", x: tg.x, y: tg.y, t: 0, life: .4 });
+          if (!e.shiftKey) ui.targeting = null;
+        } else say("Pick an enemy to strike");
+        refreshPanel(true);
+        return;
+      }
       if (ui.placing) {
         var t = R.placeTile(ui.placing, w), ok = S.order(state, selectedUnits(), { type: "build", building: ui.placing, tx: t.tx, ty: t.ty });
         if (ok) { if (!e.shiftKey) ui.placing = null; } else say("Can't build there");
@@ -63,7 +74,7 @@ FC.ui = (function () {
       }
       ui.drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, shift: e.shiftKey };
     } else if (e.button === 2) {
-      if (ui.placing) { ui.placing = null; return; }
+      if (ui.placing || ui.targeting) { ui.placing = null; ui.targeting = null; return; }
       command(p, w);
     }
   }
@@ -115,6 +126,14 @@ FC.ui = (function () {
 
   function say(t) { ui.msg = t; ui.msgT = 2.5; }
 
+  // Selected own units that have an ability (units.ability), and starting target picking for it.
+  function abilityUnits() { return selectedUnits().map(function (id) { return S.byId(state, id); }).filter(function (u) { return D.units[u.type].ability; }); }
+  function startTargeting() {
+    var us = abilityUnits();
+    if (!us.some(function (u) { return !u.abilityCd; })) { say(D.units[us[0].type].ability.name + " is recharging"); return; }
+    ui.targeting = D.units[us[0].type].ability.kind; ui.placing = null; refreshPanel(true);
+  }
+
   function scroll(dt) {
     var sp = D.tuning.scrollSpeed / D.ppm * dt, k = ui.keys, m = ui.mouse, e = D.tuning.edgeScrollPx;
     var dx = (k.arrowright ? 1 : 0) - (k.arrowleft ? 1 : 0), dy = (k.arrowup ? 1 : 0) - (k.arrowdown ? 1 : 0);
@@ -138,7 +157,7 @@ FC.ui = (function () {
   function refreshPanel(force) {
     var ids = selectedUnits(), b = selectedBuilding(), team = state.teams[TEAM];
     var key = ids.map(function (id) { var u = S.byId(state, id); return id + (u && u.rank ? "r" + u.rank : ""); }).join(",") + "|" + (b ? b.id + ":" + b.built + ":" + b.queue.map(function (q) { return q.type + Math.floor(q.progress * 20); }).join(",") : "") +
-              "|" + Math.floor(team.credits) + "|" + ui.placing + "|" + state.buildings.length + "|" + (b ? b.powered : "");
+              "|" + Math.floor(team.credits) + "|" + ui.placing + "|" + ui.targeting + "|" + abilityUnits().map(function (u) { return Math.ceil(u.abilityCd || 0); }).join(",") + "|" + state.buildings.length + "|" + (b ? b.powered : "");
     if (!force && key === lastKey) return;
     lastKey = key;
     panel.innerHTML = "";
@@ -159,6 +178,13 @@ FC.ui = (function () {
       title.textContent = Object.keys(counts).map(function (t) { return counts[t] + " × " + D.units[t].name; }).join(", ");
       var one = ids.length === 1 && S.byId(state, ids[0]);
       if (one && one.rank) title.textContent += " (" + D.tuning.veterancy.names[one.rank] + ")";
+      var au = abilityUnits();
+      if (au.length) {                             // ability button: ready count, else the shortest recharge left
+        var ab = D.units[au[0].type].ability, ready = au.filter(function (u) { return !u.abilityCd; }).length;
+        var wait = Math.ceil(Math.min.apply(null, au.map(function (u) { return u.abilityCd || 0; })));
+        row.appendChild(button(ab.name + " (F)", ui.targeting ? "click an enemy" : ready ? ready + " ready" : "recharging " + wait + "s", ready > 0,
+          "Range " + ab.range + " m, recharge " + ab.cooldown + " s", function () { startTargeting(); }));
+      }
     } else if (b) {
       var bd = D.buildings[b.type];
       title.textContent = bd.name + (b.built < 1 ? " (building " + Math.floor(b.built * 100) + "%)" : "") + (S.needsPower(state, b) && !b.powered ? " (no power)" : "");
@@ -176,6 +202,7 @@ FC.ui = (function () {
     scroll(dt);
     // drop selections of things that died
     Object.keys(ui.selected).forEach(function (id) { var e = S.byId(state, +id); if (!e || !R.seen(state, e)) delete ui.selected[id]; });
+    if (ui.targeting && !abilityUnits().length) ui.targeting = null;
     if (ui.placing && !selectedUnits().some(function (id) { return D.units[S.byId(state, id).type].builder; })) ui.placing = null;
     refreshPanel(false);
     var t = state.teams[TEAM], low = S.lowPower(state, TEAM);

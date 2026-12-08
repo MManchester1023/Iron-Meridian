@@ -75,6 +75,7 @@ Battle Drone from `units.md`), and the unique units below are all vehicles.
 | Harvester | (Chinook role) | Crystal Hauler | Tracked crystal truck, the toughest harvester of the three | | Reinforced Hopper: +25% load |
 | Basic infantry | Ranger | Exo-Trooper | Already built: rail rifle, anti-infantry, good at clearing garrisons | Flashbang: stuns infantry in a small area | Advanced Training |
 | Anti-tank / anti-air infantry | Missile Defender | Lancer | Slow; missiles against vehicles and aircraft | Laser Lock: 3 s lock-on, then extra accuracy (units.md) | Advanced Training |
+| Drone infantry (Union only) | (none) | FPV Team | Two soldiers with medium-range rifles; one flies FPV drones (Mat, 2026-12-07; built) | FPV Strike: launches a kamikaze FPV drone at a target up to 35 m away, ground or air; 30 s recharge | |
 | Sniper or scout infantry | Pathfinder | Marksman | Long-range sniper rifle, stealthed while standing still | | Advanced Training |
 | Hero | Colonel Burton | "Breaker" commando | Fast, stealthy, one at a time | Knife Attack, Timed Charge, Remote Charge, Detonate (units.md) | Advanced Training |
 | Fast scout vehicle | Humvee | Strike Rover | Fast, 5 seats, passengers fire out | Evacuate | TOW Missiles (adds anti-air), Scout / Battle Drone |

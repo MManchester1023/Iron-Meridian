@@ -114,4 +114,6 @@ UNITS = {"drone": drone, "trooper": trooper, "hovertank": hovertank, "walker": w
 from models import union, veyr, axiom  # noqa: E402
 for _f in (union, veyr, axiom):
     UNITS.update(_f.UNITS)
-SQUADS = dict(axiom.SQUADS)   # name -> fn(team, n): one sheet row per squad size, largest first
+# Squads: name -> (fn(team, n), largest size); one sheet row per size, largest first.
+SQUADS = {"sentries": (axiom.SQUADS["sentries"], 3)}
+SQUADS.update(getattr(union, "SQUADS", {}))

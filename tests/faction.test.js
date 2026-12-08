@@ -148,6 +148,29 @@ test("Siphon mines from range: it stops well short of the crystal", () => {
   assert.ok(d > 6 && d < 10.5, "mining distance " + d.toFixed(1));
 });
 
+test("FPV Strike: an FPV Team closes to range, launches a homing drone that wrecks a Bulldog, then recharges", () => {
+  const s = blank(), ft = add(s, "fpvteam", 0, 5, 10), a = BASE.units.fpvteam.ability;
+  const tank = add(s, "bulldog", 1, 30, 10); tank.cooldown = 1e9; tank.order = { type: "move" };   // 50 m away, passive
+  FC.sim.order(s, [ft.id], { type: "ability", target: tank.id });
+  assert.strictEqual(ft.order.type, "ability");
+  let launchedAt = null;
+  for (let i = 0; i < 30 * 30 && tank.hp === tank.maxHp; i++) { FC.sim.step(s, 1 / 30); if (launchedAt === null && ft.abilityCd) launchedAt = Math.hypot(ft.x - tank.x, ft.y - tank.y); }
+  assert.ok(launchedAt !== null && launchedAt <= a.range + 2, "launched from within range: " + launchedAt);
+  assert.ok(tank.maxHp - tank.hp >= a.damage * 0.99, "drone damage " + (tank.maxHp - tank.hp));
+  assert.ok(ft.abilityCd > 0, "recharging");
+  FC.sim.order(s, [ft.id], { type: "ability", target: tank.id });
+  assert.notStrictEqual(ft.order.type, "ability", "can't strike again while recharging");
+});
+
+test("FPV Strike can hit aircraft; units without an ability ignore the order", () => {
+  const s = blank(), ft = add(s, "fpvteam", 0, 10, 10), tr = add(s, "trooper", 0, 10, 12), h = add(s, "hornet", 1, 20, 10);
+  h.cooldown = 1e9;
+  FC.sim.order(s, [ft.id, tr.id], { type: "ability", target: h.id });
+  assert.strictEqual(ft.order.type, "ability"); assert.notStrictEqual(tr.order.type, "ability");
+  for (let i = 0; i < 30 * 5 && h.hp === h.maxHp; i++) FC.sim.step(s, 1 / 30);
+  assert.ok(h.hp < h.maxHp, "hornet hit");
+});
+
 FACTIONS.forEach(f => test("AI as " + f + ": in 4 min builds power, barracks, refinery and factory, keeps a harvester and an army", () => {
   const s = FC.sim.newGame(BASE, { factions: ["union", f] }), ai = FC.ai.create(s, 1);
   run(s, 240, ai);

@@ -180,6 +180,9 @@ FC.sim = (function () {
     } else if (cmd.type === "construct") {
       var bb = byId(s, cmd.target);
       us.forEach(function (q) { if (s.data.units[q.type].builder && bb && bb.built < 1) { q.order = { type: "construct", target: bb.id }; q.path = []; } });
+    } else if (cmd.type === "ability") {          // special attack on a target: every selected unit whose ability is ready
+      var at = byId(s, cmd.target);
+      us.forEach(function (q) { if (at && canUse(s, q, at)) { q.order = { type: "ability", target: at.id }; q.path = []; q.repath = 0; } });
     } else if (cmd.type === "stop") {
       us.forEach(function (q) { q.order = { type: "idle" }; q.path = []; });
     }
@@ -256,6 +259,8 @@ FC.sim = (function () {
   function stepUnit(s, u, dt) {
     var d = s.data.units[u.type], o = u.order, heal = vet(s).heal[u.rank];
     u.cooldown = Math.max(0, u.cooldown - dt);
+    if (u.abilityCd) u.abilityCd = Math.max(0, u.abilityCd - dt);
+    if (o.type === "ability") { stepAbility(s, u, dt); return; }
     if (heal) u.hp = Math.min(u.maxHp, u.hp + heal * u.maxHp * dt);   // Heroic units repair themselves
     if (o.type === "attack") {
       var t = byId(s, o.target);
@@ -297,6 +302,27 @@ FC.sim = (function () {
       if (!o.pathed) { moveTo(s, u, o.x, o.y); o.pathed = true; }
       if (!follow(s, u, dt)) u.order = { type: "idle" };
     }
+  }
+
+  // ---- abilities (units.ability): ordered on a target; the unit closes to ability.range, uses it, then idles ----
+  function canUse(s, u, t) {
+    var a = s.data.units[u.type].ability;
+    return !!a && !u.abilityCd && t.team !== u.team && t.hp > 0 && (!isAir(s, t) || !!a.air);
+  }
+  function stepAbility(s, u, dt) {
+    var a = s.data.units[u.type].ability, t = byId(s, u.order.target);
+    if (!t || t.hp <= 0 || u.abilityCd) { u.order = { type: "idle" }; u.path = []; return; }
+    if (edgeDist(s, u.x, u.y, t) > a.range) {
+      u.repath = (u.repath || 0) - dt;
+      if (!u.path.length || u.repath <= 0) { moveTo(s, u, t.x, t.y); u.repath = 1; }
+      follow(s, u, dt); return;
+    }
+    u.path = []; u.facing = U.angleTo(u.facing, Math.atan2(t.y - u.y, t.x - u.x), 8 * dt);
+    if (a.kind === "fpv")                          // FPV Strike: a kamikaze drone that homes on the target and blows up
+      s.shots.push({ kind: "fpv", team: u.team, x: u.x, y: u.y, tx: t.x, ty: t.y, target: t.id, damage: a.damage * vet(s).damage[u.rank], from: u.id,
+                     speed: a.speed, homing: true, splash: a.splash || 0, air: isAir(s, t), z0: 1.5, z1: alt(s, t), len0: Math.max(1, U.dist(u.x, u.y, t.x, t.y)) });
+    u.abilityCd = a.cooldown;
+    u.order = { type: "idle" };
   }
 
   // Nearest enemy within the unit's sight (null if none).
@@ -395,7 +421,7 @@ FC.sim = (function () {
     }
   }
   var SHOT_SPEED = { plasma: 30, bolt: 34, shell: 40, rocket: 22, missile: 26 };
-  var CRATERS = { plasma: 1, shell: 1, rocket: 1 };          // shots that scar the ground where they land
+  var CRATERS = { plasma: 1, shell: 1, rocket: 1, fpv: 1 };          // shots that scar the ground where they land
   // Height a shot or beam leaves / meets a thing at (aircraft fly at units.air metres).
   function alt(s, e) { return e.kind === "unit" ? (s.data.units[e.type].air || 0) + 1.2 : 1; }
 
@@ -522,5 +548,5 @@ FC.sim = (function () {
 
   return { newGame: newGame, addUnit: addUnit, addBuilding: addBuilding, canPlace: canPlace, byId: byId, blocker: blocker,
            order: order, produce: produce, spot: spot, updatePower: updatePower, cancel: cancel, step: step, lowPower: lowPower, edgeDist: edgeDist, hasBuilt: hasBuilt, damage: damage, gainXp: gainXp,
-           working: working, wouldPower: wouldPower, typeFor: typeFor, roleOf: roleOf, isAir: isAir, canHit: canHit, needsPower: needsPower, areaOf: areaOf, daylight: daylight, sightMul: sightMul, crater: crater, addWreck: addWreck };
+           working: working, wouldPower: wouldPower, canUse: canUse, typeFor: typeFor, roleOf: roleOf, isAir: isAir, canHit: canHit, needsPower: needsPower, areaOf: areaOf, daylight: daylight, sightMul: sightMul, crater: crater, addWreck: addWreck };
 })();
