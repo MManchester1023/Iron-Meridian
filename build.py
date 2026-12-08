@@ -26,6 +26,7 @@ RT = OUT / ("rt.exe" if os.name == "nt" else "rt")
 NDIR = 32
 TEAMS = 2
 CRYSTAL_VARIANTS = 3
+WRECK_VARIANTS = 3
 # No -march=native or -ffast-math: they make pixels depend on the CPU.
 CFLAGS = ["-O2", "-Wall", "-Wextra"]
 
@@ -71,6 +72,8 @@ def jobs():
             j[f"{name}_t{t}"] = (OUT / "buildings" / f"{name}_t{t}.png", [fn(t)], ["idle"], 1)
     for n in range(CRYSTAL_VARIANTS):
         j[f"crystal{n}"] = (OUT / "props" / f"crystal{n}.png", [buildings.crystal(n)], ["idle"], 1)
+    for n in range(WRECK_VARIANTS):
+        j[f"wreck{n}"] = (OUT / "props" / f"wreck{n}.png", [buildings.wreck(n)], ["idle"], 1)
     return j
 
 
@@ -87,7 +90,8 @@ def build_game(results):
         srcs.append("data:image/png;base64," + base64.b64encode((OUT / f"atlas{i}.png").read_bytes()).decode())
     data = {"ppm": PPM, "elevationDeg": 35, "ndir": NDIR, "atlas": {"pages": srcs, "sheets": index},
             "units": load("units.json"), "buildings": load("buildings.json"), "tuning": load("tuning.json"),
-            "map": load("maps/skirmish.json"), "ai": load("ai.json"), "crystalVariants": CRYSTAL_VARIANTS}
+            "map": load("maps/skirmish.json"), "ai": load("ai.json"), "crystalVariants": CRYSTAL_VARIANTS,
+            "wreckVariants": WRECK_VARIANTS}
     js = "\n".join((HERE / "game" / f).read_text(encoding="utf-8") for f in GAME_JS)
     data["build"] = hashlib.sha1((js + json.dumps({k: v for k, v in data.items() if k != "atlas"}, sort_keys=True))
                                  .encode("utf-8")).hexdigest()[:10]

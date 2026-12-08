@@ -115,7 +115,7 @@ test("canPlace: false on rock, on a building, and partly off-map; true on free g
 test("harvest: a harvester with a refinery raises team credits within 60 s", () => {
   const s = blank();
   FC.sim.addBuilding(s, "hq", 0, 3, 3, true);
-  FC.sim.addBuilding(s, "reactor", 0, 8, 3, true);
+  FC.sim.addBuilding(s, "reactor", 0, 12, 9, true);              // close enough to power the refinery
   const ref = FC.sim.addBuilding(s, "refinery", 0, 12, 12, true);
   const cc = tc(s, 25, 14);
   s.crystals.push({ id: s.nextId++, x: cc.x, y: cc.y, amount: 1500, variant: 0 });
@@ -130,7 +130,7 @@ test("harvest: a harvester with a refinery raises team credits within 60 s", () 
 test("harvest: finishing a refinery spawns a free harvester that starts working", () => {
   const s = blank();
   FC.sim.addBuilding(s, "hq", 0, 3, 3, true);
-  FC.sim.addBuilding(s, "reactor", 0, 8, 3, true);
+  FC.sim.addBuilding(s, "reactor", 0, 18, 9, true);              // powers the refinery at 16,12
   const cc = tc(s, 25, 14);
   s.crystals.push({ id: s.nextId++, x: cc.x, y: cc.y, amount: 1500, variant: 0 });
   const d = FC.sim.addUnit(s, "drone", 0, tc(s, 14, 12).x, tc(s, 14, 12).y);
@@ -162,7 +162,10 @@ test("low power: a queued unit progresses about half as fast", () => {
     const hq = FC.sim.addBuilding(s, "hq", 0, 3, 3, true), rc = FC.sim.addBuilding(s, "reactor", 0, 9, 3, true);
     const bar = FC.sim.addBuilding(s, "barracks", 0, 14, 3, true);
     assert.strictEqual(FC.sim.produce(s, bar.id, "trooper"), true);
-    if (low) { s.buildings = s.buildings.filter(b => b !== hq && b !== rc); }   // barracks alone: use 2 > gen 0
+    if (low) {                                                   // reactor only (gen 10) and 3 fabricators: use 14 > 10
+      s.buildings = s.buildings.filter(b => b !== hq);
+      [[9, 7], [14, 7], [4, 8]].forEach(p => FC.sim.addBuilding(s, "factory", 0, p[0], p[1], true));
+    }
     return { s, bar };
   }
   const a = setup(false), b = setup(true);

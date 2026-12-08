@@ -78,6 +78,57 @@ FC.render = (function () {
     if (!ground) buildGround(s);
     var g = s.grid, o = toScreen(view, 0, g.h * g.T);       // top-left of the map in screen space
     ctx.drawImage(ground.canvas, Math.round(o.x), Math.round(o.y - ground.oy));
+    drawCraters(ctx, view, s);
+  }
+
+  // Plasma craters on explored ground in view: a dark pit with a pale rim.
+  function drawCraters(ctx, view, s) {
+    var g = s.grid, T = g.T, a = toWorld(view, 0, 0), b = toWorld(view, view.w, view.h);
+    var tx0 = Math.max(0, Math.floor(a.x / T) - 1), tx1 = Math.min(g.w - 1, Math.ceil(b.x / T) + 1);
+    var ty0 = Math.max(0, Math.floor(b.y / T) - 1), ty1 = Math.min(g.h - 1, Math.ceil(a.y / T) + 1);
+    for (var ty = ty0; ty <= ty1; ty++) for (var tx = tx0; tx <= tx1; tx++) {
+      var v = g.crater[ty * g.w + tx];
+      if (!v || (FC.fog && s.vision && FC.fog.tileState(s, PLAYER, tx, ty) === 0)) continue;
+      var p = toScreen(view, (tx + .5) * T, (ty + .5) * T), r = (.45 + .15 * v) * T * ppm / 2;
+      ctx.fillStyle = "rgba(150,140,110,.35)"; ctx.beginPath(); ctx.ellipse(p.x, p.y, r * 1.15, r * 1.15 * sinE, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(24,22,18,.75)"; ctx.beginPath(); ctx.ellipse(p.x, p.y + 1, r * .85, r * .85 * sinE, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // Power lines between linked grid nodes (own team, or enemy ones in view), drawn at mast height.
+  function drawPowerLines(ctx, view, s) {
+    (s.gridLinks || []).forEach(function (l) {
+      var a = FC.sim.byId(s, l.a), b = FC.sim.byId(s, l.b);
+      if (!a || !b || !seen(s, a) || !seen(s, b)) return;
+      var p = toScreen(view, a.x, a.y, a.size > 1 ? 2.5 : 3.6), q = toScreen(view, b.x, b.y, b.size > 1 ? 2.5 : 3.6);
+      ctx.strokeStyle = l.team === PLAYER ? "rgba(120,210,255,.55)" : "rgba(255,160,90,.55)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+    });
+  }
+
+  // Power areas of the player's live stations, pylons and relays (shown while placing or when one is selected).
+  function drawPowerAreas(ctx, view, s, all, sel) {
+    s.buildings.forEach(function (b) {
+      if (b.team !== PLAYER || b.built < 1 || !(all || sel[b.id])) return;
+      var r = FC.sim.areaOf(s, b.type); if (!r || !b.powered) return;
+      var p = toScreen(view, b.x, b.y), rr = r + b.size * D.tuning.tile / 2;
+      ctx.strokeStyle = "rgba(120,210,255,.35)"; ctx.setLineDash([3, 5]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, rr * ppm, rr * ppm * sinE, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    });
+  }
+
+  // Red lightning bolt over a finished building that needs power and has none.
+  function noPower(ctx, e, b) {
+    var x = Math.round(b.x + b.w / 2), y = Math.round(b.y + b.h * .3);
+    ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ff5a4a"; ctx.beginPath();
+    ctx.moveTo(x + 1, y - 6); ctx.lineTo(x - 4, y + 1); ctx.lineTo(x, y + 1); ctx.lineTo(x - 1, y + 6); ctx.lineTo(x + 4, y - 1); ctx.lineTo(x, y - 1); ctx.closePath(); ctx.fill();
+  }
+
+  // Night: a blue-black wash that deepens as daylight goes.
+  function drawNight(ctx, view, s) {
+    var k = 1 - FC.sim.daylight(s); if (k <= 0) return;
+    ctx.fillStyle = "rgba(8,14,40," + (.45 * k).toFixed(3) + ")"; ctx.fillRect(0, 0, view.w, view.h);
   }
 
   function cell(name, dir) {
@@ -146,16 +197,20 @@ FC.render = (function () {
     });
     s.units.forEach(function (u) { if (sel[u.id] && seen(s, u)) ring(ctx, view, u, u.team === PLAYER ? "#8dff8a" : "#ff8a6a"); });
     // sprites, back to front (smaller screen y first)
-    var list = visibleThings(s);
+    var list = visibleThings(s).concat(s.wrecks.filter(function (w) { return !FC.fog || !s.vision || FC.fog.seenAt(s, PLAYER, w.x, w.y); }));
     list.forEach(function (e) { e._sy = toScreen(view, e.x, e.y).y; });
     list.sort(function (a, b) { return a._sy - b._sy || a.id - b.id; });
-    var margin = 300, bars = [];
+    var margin = 300, bars = [], dark = [];
     list.forEach(function (e) {
       var p = toScreen(view, e.x, e.y);
       if (p.x < -margin || p.x > view.w + margin || p.y < -margin || p.y > view.h + margin) return;
       var b;
       if (e.kind === "unit") b = drawSprite(ctx, e.type + "_t" + e.team, U.dirIndex(e.facing), p.x, p.y);
-      else if (e.kind === "building") b = drawSprite(ctx, e.type + "_t" + e.team, 0, p.x, p.y, e.built < 1 ? Math.max(.05, e.built) : undefined);
+      else if (e.kind === "building") {
+        b = drawSprite(ctx, e.type + "_t" + e.team, 0, p.x, p.y, e.built < 1 ? Math.max(.05, e.built) : undefined);
+        if (b && !e.ghost && e.built >= 1 && !e.powered && FC.sim.needsPower(s, e)) dark.push([e, b]);
+      }
+      else if (e.kind === "wreck") b = drawSprite(ctx, "wreck" + e.variant, 0, p.x, p.y);
       else { ctx.globalAlpha = .45 + .55 * U.clamp(e.amount / D.tuning.crystalPerCluster, 0, 1); b = drawSprite(ctx, "crystal" + e.variant, 0, p.x, p.y); ctx.globalAlpha = 1; }
       if (b && e.kind !== undefined && !e.ghost && (sel[e.id] || (e.hp !== undefined && e.hp < e.maxHp) || e.rank)) bars.push([e, b, sel[e.id] || e.hp < e.maxHp]);
     });
@@ -189,15 +244,19 @@ FC.render = (function () {
       }
     });
     ctx.lineWidth = 1;
+    drawPowerLines(ctx, view, s);
+    drawNight(ctx, view, s);
     drawFog(ctx, view, s);
+    drawPowerAreas(ctx, view, s, !!ui.placing, sel);
     bars.forEach(function (q) { if (q[2]) hpBar(ctx, view, q[0], q[1]); if (q[0].rank) chevrons(ctx, q[0], q[1]); });
+    dark.forEach(function (q) { noPower(ctx, q[0], q[1]); });
     // build placement ghost
     if (ui.placing && ui.mouseWorld) {
       var d = D.buildings[ui.placing], T = D.tuning.tile, t = placeTile(ui.placing, ui.mouseWorld);
-      var ok = FC.sim.canPlace(s, ui.placing, t.tx, t.ty);
+      var ok = FC.sim.canPlace(s, ui.placing, t.tx, t.ty), lit = FC.sim.wouldPower(s, PLAYER, ui.placing, t.tx, t.ty);
       for (var ty = t.ty; ty < t.ty + d.size; ty++) for (var tx = t.tx; tx < t.tx + d.size; tx++) {
         var c0 = toScreen(view, tx * T, (ty + 1) * T), c1 = toScreen(view, (tx + 1) * T, ty * T);
-        ctx.fillStyle = G.walkable(s.grid, tx, ty) && ok ? "rgba(80,255,120,.25)" : "rgba(255,70,60,.35)";
+        ctx.fillStyle = !(G.walkable(s.grid, tx, ty) && ok) ? "rgba(255,70,60,.35)" : lit ? "rgba(80,255,120,.25)" : "rgba(255,190,60,.32)";
         ctx.fillRect(c0.x, c0.y, c1.x - c0.x - 1, c1.y - c0.y - 1);
       }
       var cp = toScreen(view, (t.tx + d.size / 2) * T, (t.ty + d.size / 2) * T);

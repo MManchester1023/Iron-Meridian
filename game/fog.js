@@ -24,8 +24,9 @@ FC.fog = (function () {
       if (v.all) { v.seen.fill(1); v.visible.fill(1); }
       else v.visible.fill(0);
       if (!v.all) {
-      s.units.forEach(function (u) { if (u.team === team) reveal(g, v, u.x, u.y, s.data.units[u.type].sight); });
-      s.buildings.forEach(function (b) { if (b.team === team) reveal(g, v, b.x, b.y, (s.data.buildings[b.type].sight || 8) + b.size * T / 2); });
+      var k = FC.sim.sightMul(s);                    // night shortens sight
+      s.units.forEach(function (u) { if (u.team === team) reveal(g, v, u.x, u.y, s.data.units[u.type].sight * k); });
+      s.buildings.forEach(function (b) { if (b.team === team) reveal(g, v, b.x, b.y, (s.data.buildings[b.type].sight || 8) * k + b.size * T / 2); });
       }
       // remember enemy buildings that are in view; forget ghosts whose ground is in view and empty
       var here = {};

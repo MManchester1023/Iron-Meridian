@@ -37,11 +37,16 @@ FC.ai = (function () {
     var drone = drones.find(function (u) { return u.order.type === "idle" || u.order.type === "move"; });
     var next = nextBuilding(s, ai);
     var unfinished = myBuildings(s, team).find(function (b) { return b.built < 1; });
+    // power grid: a finished building left without power gets a pylon next to it first; a building
+    // with no powered spot left near the base gets a pylon that pushes the grid outward
+    var dark = myBuildings(s, team).find(function (b) { return b.built >= 1 && S.needsPower(s, b) && !b.powered; });
     if (drone && unfinished) S.order(s, [drone.id], { type: "construct", target: unfinished.id });
+    else if (drone && dark && !S.blocker(s, team, "building", "pylon")) buildPylon(s, ai, drone, base, dark);
     else if (drone) {
       if (next && !S.blocker(s, team, "building", next)) {
         var spot = place(s, ai, base, next);
         if (spot) S.order(s, [drone.id], { type: "build", building: next, tx: spot.tx, ty: spot.ty });
+        else if (S.needsPower(s, { type: next }) && !S.blocker(s, team, "building", "pylon")) buildPylon(s, ai, drone, base, null);
       }
     }
 
@@ -131,12 +136,29 @@ FC.ai = (function () {
         var tx = cx + dx - (n >> 1), ty = cy + dy - (n >> 1);
         if (tx - gap < 0 || ty - gap < 0 || tx + n + gap > g.w || ty + n + gap > g.h) continue;
         if (!G.areaFree(g, tx - gap, ty - gap, n + 2 * gap, n + 2 * gap) || !S.canPlace(s, type, tx, ty)) continue;
+        if (!S.wouldPower(s, ai.team, type, tx, ty)) continue;      // only where the power grid reaches
         if (type !== "refinery") return { tx: tx, ty: ty };
         var x = (tx + n / 2) * g.T, y = (ty + n / 2) * g.T, score = Infinity;
         crystals.forEach(function (c) { score = Math.min(score, U.dist(x, y, c.x, c.y)); });
         if (score < bestScore) { bestScore = score; best = { tx: tx, ty: ty }; }
       }
     }
+    return best;
+  }
+
+  // A pylon on a spot linked to the grid: the one closest to `target` (a building left without power),
+  // or with no target the one farthest from the base, so the grid grows outward.
+  function buildPylon(s, ai, drone, base, target) {
+    var D = s.data, gap = D.ai.buildingGap, g = s.grid, T = g.T, area = S.areaOf(s, "pylon");
+    var cx = Math.floor(base.x / T), cy = Math.floor(base.y / T), R = D.ai.baseRadiusTiles, best = null, bs = Infinity;
+    for (var ty = cy - R; ty <= cy + R; ty++) for (var tx = cx - R; tx <= cx + R; tx++) {
+      if (tx - gap < 0 || ty - gap < 0 || tx + 1 + gap > g.w || ty + 1 + gap > g.h) continue;
+      if (!G.areaFree(g, tx - gap, ty - gap, 1 + 2 * gap, 1 + 2 * gap) || !S.canPlace(s, "pylon", tx, ty) || !S.wouldPower(s, ai.team, "pylon", tx, ty)) continue;
+      var x = (tx + .5) * T, y = (ty + .5) * T;
+      var score = target ? Math.max(S.edgeDist(s, x, y, target) - area, 0) * 100 + S.edgeDist(s, x, y, target) : -U.dist(x, y, base.x, base.y);
+      if (score < bs) { bs = score; best = { tx: tx, ty: ty }; }
+    }
+    if (best) S.order(s, [drone.id], { type: "build", building: "pylon", tx: best.tx, ty: best.ty });
     return best;
   }
 

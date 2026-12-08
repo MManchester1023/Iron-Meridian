@@ -2,7 +2,7 @@
  "_note": "Starting numbers, all guesses until a playtest. speed m/s, range/sight/radius m, cooldown s, buildTime s.",
  "drone":     {"name": "Builder Drone",     "hp": 250, "speed": 4.5, "radius": 0.9, "sight": 12, "cost": 600,  "buildTime": 8,  "builtAt": "hq",       "builder": true, "hover": true},
  "trooper":   {"name": "Exo-Trooper",       "hp": 120, "speed": 2.6, "radius": 0.45, "sight": 14, "cost": 200, "buildTime": 5,  "builtAt": "barracks", "weapon": {"damage": 12, "range": 10, "cooldown": 0.8, "kind": "rail"}},
- "hovertank": {"name": "Hover Tank",        "hp": 500, "speed": 5.5, "radius": 1.8, "sight": 16, "cost": 800,  "buildTime": 10, "builtAt": "factory",  "hover": true, "weapon": {"damage": 45, "range": 14, "cooldown": 1.6, "kind": "plasma"}},
- "walker":    {"name": "Strider Mech",      "hp": 900, "speed": 2.8, "radius": 1.6, "sight": 18, "cost": 1400, "buildTime": 16, "builtAt": "factory",  "weapon": {"damage": 90, "range": 18, "cooldown": 2.6, "kind": "rail"}},
- "harvester": {"name": "Crystal Harvester", "hp": 600, "speed": 4.0, "radius": 1.7, "sight": 10, "cost": 1000, "buildTime": 10, "builtAt": "factory",  "hover": true, "harvester": {"capacity": 300, "harvestTime": 6, "unloadTime": 2}}
+ "hovertank": {"name": "Hover Tank",        "hp": 500, "speed": 5.5, "radius": 1.8, "sight": 16, "cost": 800,  "buildTime": 10, "builtAt": "factory",  "hover": true, "wreck": true, "weapon": {"damage": 45, "range": 14, "cooldown": 1.6, "kind": "plasma"}},
+ "walker":    {"name": "Strider Mech",      "hp": 900, "speed": 2.8, "radius": 1.6, "sight": 18, "cost": 1400, "buildTime": 16, "builtAt": "factory",  "wreck": true, "weapon": {"damage": 90, "range": 18, "cooldown": 2.6, "kind": "rail"}},
+ "harvester": {"name": "Crystal Harvester", "hp": 600, "speed": 4.0, "radius": 1.7, "sight": 10, "cost": 1000, "buildTime": 10, "builtAt": "factory",  "hover": true, "wreck": true, "harvester": {"capacity": 300, "harvestTime": 6, "unloadTime": 2}}
 }

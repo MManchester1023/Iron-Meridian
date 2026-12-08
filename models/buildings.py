@@ -1,7 +1,7 @@
 """Building and resource models, centred on the origin, rendered in one direction (column 0).
 
 Footprints are in metres and must fit data/buildings.json (tiles are 2 m, see data/tuning.json):
-hq 8x8, reactor 4x4, barracks 6x6, factory 8x8, refinery 6x6.
+hq 8x8, reactor 4x4, barracks 6x6, factory 8x8, refinery 6x6, pylon 2x2, relay 4x4.
 """
 import math
 from models.common import Model, rx, ry, rz
@@ -113,4 +113,67 @@ def crystal(seed):
     return m
 
 
-BUILDINGS = {"hq": hq, "reactor": reactor, "barracks": barracks, "factory": factory, "refinery": refinery}
+def pylon(team):
+    """Power Pylon: slim lattice mast on a small base, cross-arm with two insulators and a lit tip."""
+    T = TEAMS[team]
+    m = Model()
+    pad(m, .9)
+    m.box((0, 0, .35), (.4, .4, .2), DARK, tex=PANEL)                                 # base block
+    m.cyl((0, 0, .6), .3, .12, T["trim"], tex=PANEL)
+    m.cyl((0, 0, 2.4), .09, 3.6, GUN, tex=PANEL)                                      # mast
+    for z in (1.2, 2.0, 2.8):                                                         # lattice rungs
+        m.box((0, 0, z), (.2, .03, .03), DARK, tex=PANEL)
+        m.box((0, 0, z + .4), (.03, .2, .03), DARK, tex=PANEL)
+    m.box((0, 0, 3.55), (.08, .7, .06), DARK, tex=PANEL)                              # cross-arm
+    for sy in (-.6, .6):
+        m.ell((0, sy, 3.4), (.1, .1, .2), HULL, tex=PANEL)                            # insulators
+    m.cyl((0, 0, 3.0), .16, .12, T["glow"], tex=GLOW)                                 # glow ring
+    m.ell((0, 0, 4.3), (.12, .12, .12), T["glow"], tex=GLOW)                          # tip light
+    return m
+
+
+def relay(team):
+    """Power Relay: squat transformer block, three glowing coils and a short mast with a lit tip."""
+    T = TEAMS[team]
+    m = Model()
+    pad(m, 1.9)
+    m.box((0, -.5, .8), (1.5, 1.1, .65), HULL, tex=PANEL)                             # transformer block
+    m.box((0, -.5, 1.5), (1.55, 1.15, .06), T["trim"], tex=PANEL)
+    m.box((0, -1.62, .8), (.5, .04, .35), DARK, tex=PANEL)                            # service hatch
+    for sx in (-1.0, 0, 1.0):
+        m.cyl((sx, .8, 1.1), .42, 1.7, DARK, tex=PANEL)                               # coils
+        m.cyl((sx, .8, 1.35), .45, .2, T["glow"], tex=GLOW)
+        m.cyl((sx, .8, .75), .45, .14, T["glow"], tex=GLOW)
+        m.cyl((sx, .8, 2.0), .3, .1, HULL, tex=PANEL)
+    m.tube((0, -.5, 1.55), (0, -.5, 3.3), .07, BLACK)                                 # mast
+    m.box((0, -.5, 2.8), (.5, .05, .05), DARK, tex=PANEL)
+    m.ell((0, -.5, 3.4), (.18, .18, .18), T["glow"], tex=GLOW)
+    return m
+
+
+def wreck(seed):
+    """A burnt scrap heap (prop, not team coloured). seed picks one of a few layouts."""
+    m = Model()
+    m.ell((0, 0, .05), (1.0, .8, .12), BLACK, tex=ROCK)                               # scorch patch
+    layouts = [
+        {"boxes": [((-.3, .1, .3), (.6, .4, .08), DARK, .3, .5, .2), ((.3, -.2, .25), (.5, .35, .07), GUN, -.4, .2, 1.1),
+                   ((.0, .3, .4), (.35, .3, .06), HULL, .5, -.3, 2.0)],
+         "cyl": ((.5, .3, .22), .2, .8, 1.4, .3), "ember": (-.2, 0, .45)},
+        {"boxes": [((.2, .1, .28), (.7, .3, .08), GUN, -.3, .4, .6), ((-.4, -.2, .3), (.45, .45, .07), DARK, .4, -.2, 1.7),
+                   ((.1, -.4, .2), (.4, .25, .06), BLACK, .2, .6, 2.6)],
+         "cyl": ((-.5, .35, .2), .22, .7, 1.5, 2.2), "ember": (.3, 0, .35)},
+        {"boxes": [((-.5, .0, .25), (.5, .35, .07), HULL, .5, .3, .4), ((.1, .25, .35), (.6, .4, .08), DARK, -.2, -.4, 1.3),
+                   ((.5, -.3, .22), (.4, .3, .06), GUN, .3, .5, 2.4), ((-.1, -.35, .18), (.35, .25, .06), BLACK, -.5, .1, 3.3)],
+         "cyl": ((.3, .0, .2), .18, .7, 1.45, .8), "ember": (-.1, .1, .5)},
+    ]
+    L = layouts[seed % len(layouts)]
+    for c, h, col, ax, ay, yaw in L["boxes"]:
+        m.box(c, h, col, tex=PANEL, R=rz(yaw) @ ry(ax) @ rx(ay))
+    c, r, ln, tilt, yaw = L["cyl"]
+    m.cyl(c, r, ln, GUN, tex=PANEL, R=rz(yaw) @ rx(tilt))                             # broken barrel
+    m.ell(L["ember"], (.12, .1, .06), (255, 110, 30), tex=GLOW)                       # dim ember
+    return m
+
+
+BUILDINGS = {"hq": hq, "reactor": reactor, "barracks": barracks, "factory": factory, "refinery": refinery,
+             "pylon": pylon, "relay": relay}

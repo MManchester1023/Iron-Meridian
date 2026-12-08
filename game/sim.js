@@ -7,7 +7,7 @@ FC.sim = (function () {
   function newGame(data) {
     var T = data.tuning.tile, m = data.map;
     var s = { time: 0, data: data, grid: G.create(m.w, m.h, T), nextId: 1, units: [], buildings: [], crystals: [],
-              shots: [], effects: [], over: null,
+              shots: [], effects: [], wrecks: [], gridLinks: [], over: null,
               teams: [0, 1].map(function () { return { credits: data.tuning.startCredits, powerGen: 0, powerUse: 0 }; }) };
     (m.rocks || []).forEach(function (r) { G.fill(s.grid, r[0], r[1], r[2], r[3], G.ROCK); });
     var rnd = U.rng(m.seed || 1);
@@ -48,11 +48,12 @@ FC.sim = (function () {
               x: (tx + n / 2) * T, y: (ty + n / 2) * T, hp: complete ? d.hp : 1, maxHp: d.hp,
               built: complete ? 1 : 0, queue: [], rally: null };
     G.fill(s.grid, tx, ty, n, n, G.BUILDING);
+    clearScars(s, tx, ty, n);                      // building over craters and wrecks levels them
     s.buildings.push(b);
     // units standing on the new footprint step off it
     s.units.forEach(function (u) {
       var t = G.tileOf(s.grid, u.x, u.y);
-      if (t.tx >= tx && t.tx < tx + n && t.ty >= ty && t.ty < ty + n) { var f = G.nearestFree(s.grid, t.tx, t.ty, 10); if (f) { var c = G.centre(s.grid, f.tx, f.ty); u.x = c.x; u.y = c.y; } }
+      if (t.tx >= tx && t.tx < tx + n && t.ty >= ty && t.ty < ty + n) { var f = G.nearestFree(s.grid, t.tx, t.ty, 10, s.data.units[u.type].hover); if (f) { var c = G.centre(s.grid, f.tx, f.ty); u.x = c.x; u.y = c.y; } }
     });
     return b;
   }
@@ -75,12 +76,64 @@ FC.sim = (function () {
     return null;
   }
 
+  // ---- power grid ----
+  // Stations (power > 0: HQ, reactor) are powered and power buildings within stationArea. A pylon or
+  // relay picks power up from a powered station / pylon / relay within its own area, if the pylon
+  // chain from the last station or relay stays within maxChain metres, and powers buildings within
+  // its area. A relay starts the chain count again. Buildings that use power (power < 0) and are not
+  // covered stop working entirely. Credits for power: gen from finished stations, use from powered
+  // finished consumers; use above gen is low power (slower production), as before.
+  function isStation(s, b) { return (s.data.buildings[b.type].power || 0) > 0; }
+  function gridKind(s, type) { return s.data.buildings[type].grid; }
+  function areaOf(s, type) {
+    var gr = s.data.tuning.grid, k = gridKind(s, type);
+    return k === "pylon" ? gr.pylonArea : k === "relay" ? gr.relayArea : (s.data.buildings[type].power || 0) > 0 ? gr.stationArea : 0;
+  }
+  function chainBase(s, b) { return isStation(s, b) || gridKind(s, b.type) === "relay" ? 0 : b.chain; }
+  function needsPower(s, b) { return (s.data.buildings[b.type].power || 0) < 0; }
+  // A building does its job (production, refinery docking) only when finished and powered.
+  function working(s, b) { return b.built >= 1 && b.powered; }
+
   function updatePower(s) {
+    var gr = s.data.tuning.grid;
     s.teams.forEach(function (t) { t.powerGen = 0; t.powerUse = 0; });
+    var nodes = [], open = [];
     s.buildings.forEach(function (b) {
+      b.chain = Infinity; b.from = null;
+      b.powered = !needsPower(s, b) && !gridKind(s, b.type);       // stations and power-neutral buildings
+      if (b.built < 1 || !(isStation(s, b) || gridKind(s, b.type))) return;
+      nodes.push(b);
+      if (isStation(s, b)) { b.chain = 0; open.push(b); }
+    });
+    while (open.length) {                          // spread along pylons and relays, shortest chain first enough here
+      var a = open.shift(), base = chainBase(s, a);
+      nodes.forEach(function (n) {
+        if (n.team !== a.team || n === a || isStation(s, n)) return;
+        if (edgeDist(s, n.x, n.y, a) > areaOf(s, n.type)) return;
+        var d = base + U.dist(a.x, a.y, n.x, n.y);
+        if (d > gr.maxChain || d >= n.chain) return;
+        n.chain = d; n.from = a.id; n.powered = true; open.push(n);
+      });
+    }
+    s.gridLinks = nodes.filter(function (n) { return n.from; }).map(function (n) { return { a: n.from, b: n.id, team: n.team }; });
+    var live = nodes.filter(function (n) { return isStation(s, n) || n.powered; });
+    s.buildings.forEach(function (b) {
+      if (needsPower(s, b)) b.powered = live.some(function (p) { return p.team === b.team && edgeDist(s, p.x, p.y, b) <= areaOf(s, p.type); });
       if (b.built < 1) return;
       var p = s.data.buildings[b.type].power || 0, t = s.teams[b.team];
-      if (p > 0) t.powerGen += p; else t.powerUse -= p;
+      if (p > 0) t.powerGen += p; else if (p < 0 && b.powered) t.powerUse -= p;
+    });
+  }
+
+  // Would a building of `type` placed at tile (tx, ty) be powered (pylons / relays: linked to the grid)?
+  function wouldPower(s, team, type, tx, ty) {
+    var d = s.data.buildings[type], n = d.size, T = s.grid.T, gr = s.data.tuning.grid;
+    var fake = { kind: "building", x: (tx + n / 2) * T, y: (ty + n / 2) * T, size: n };
+    if (!needsPower(s, { type: type }) && !gridKind(s, type)) return true;
+    return s.buildings.some(function (a) {
+      if (a.team !== team || a.built < 1 || !(isStation(s, a) || a.powered) || !(isStation(s, a) || gridKind(s, a.type))) return false;
+      if (gridKind(s, type)) return edgeDist(s, fake.x, fake.y, a) <= areaOf(s, type) && chainBase(s, a) + U.dist(a.x, a.y, fake.x, fake.y) <= gr.maxChain;
+      return edgeDist(s, a.x, a.y, fake) <= areaOf(s, a.type);
     });
   }
   function lowPower(s, team) { var t = s.teams[team]; return t.powerUse > t.powerGen; }
@@ -133,7 +186,10 @@ FC.sim = (function () {
     return true;
   }
 
-  function moveTo(s, u, x, y) { u.path = FC.path.find(s.grid, u.x, u.y, x, y); u.goal = { x: x, y: y }; }
+  function moveTo(s, u, x, y) {
+    u.path = FC.path.find(s.grid, u.x, u.y, x, y, { hover: !!s.data.units[u.type].hover, tuning: s.data.tuning });
+    u.goal = { x: x, y: y };
+  }
 
   // Distance from a point to an entity's edge (buildings: their footprint square).
   function edgeDist(s, x, y, e) {
@@ -161,7 +217,7 @@ FC.sim = (function () {
   }
 
   function stepBuilding(s, b, dt) {
-    if (b.built < 1 || !b.queue.length) return;
+    if (!working(s, b) || !b.queue.length) return;
     var q = b.queue[0], d = s.data.units[q.type];
     q.progress += dt / d.buildTime * (lowPower(s, b.team) ? s.data.tuning.lowPowerSpeed : 1);
     if (q.progress < 1) return;
@@ -171,7 +227,7 @@ FC.sim = (function () {
 
   // Put a new unit on a free tile just outside the building's front (+x side, where the doors are).
   function spawnNear(s, b, type) {
-    var f = G.nearestFree(s.grid, b.tx + b.size, b.ty + (b.size >> 1), 12);
+    var f = G.nearestFree(s.grid, b.tx + b.size, b.ty + (b.size >> 1), 12, s.data.units[type].hover);
     if (!f) return null;
     var c = G.centre(s.grid, f.tx, f.ty), u = addUnit(s, type, b.team, c.x, c.y);
     u.facing = 0;
@@ -185,7 +241,7 @@ FC.sim = (function () {
     if (heal) u.hp = Math.min(u.maxHp, u.hp + heal * u.maxHp * dt);   // Heroic units repair themselves
     if (o.type === "attack") {
       var t = byId(s, o.target);
-      if (!t || t.hp <= 0 || (o.auto && edgeDist(s, u.x, u.y, t) > d.sight * 1.5)) {
+      if (!t || t.hp <= 0 || (o.auto && edgeDist(s, u.x, u.y, t) > d.sight * sightMul(s) * 1.5)) {
         u.order = o.then || { type: "idle" }; u.order.pathed = false; u.path = []; return;   // attack-move resumes
       }
       if (edgeDist(s, u.x, u.y, t) <= d.weapon.range) { u.path = []; fire(s, u, t, dt); return; }
@@ -222,7 +278,7 @@ FC.sim = (function () {
 
   // Nearest enemy within the unit's sight (null if none).
   function spot(s, u) {
-    var best = null, bd = s.data.units[u.type].sight;
+    var best = null, bd = s.data.units[u.type].sight * sightMul(s);
     enemies(s, u.team).forEach(function (e) { var k = edgeDist(s, u.x, u.y, e); if (k < bd) { bd = k; best = e; } });
     return best;
   }
@@ -251,7 +307,7 @@ FC.sim = (function () {
       if (k) { k.amount -= take; u.carry += take; }
       o.phase = u.carry > 0 ? "return" : "go"; u.path = [];
     } else if (o.phase === "return") {
-      var r = nearest(s.buildings.filter(function (b) { return b.team === u.team && b.type === "refinery" && b.built >= 1; }), u.x, u.y);
+      var r = nearest(s.buildings.filter(function (b) { return b.team === u.team && b.type === "refinery" && working(s, b); }), u.x, u.y);
       if (!r) return;                              // wait with the load until there is a refinery
       if (edgeDist(s, u.x, u.y, r) <= 1.5) { o.phase = "unload"; o.timer = h.unloadTime; o.refinery = r.id; u.path = []; return; }
       if (!u.path.length) moveTo(s, u, r.x + r.size * s.grid.T / 2 + 1, r.y);   // the dock is on the +x side
@@ -273,7 +329,7 @@ FC.sim = (function () {
   function follow(s, u, dt) {
     if (!u.path.length) return false;
     var d = s.data.units[u.type], p = u.path[0], dx = p.x - u.x, dy = p.y - u.y, L = Math.hypot(dx, dy);
-    var stepLen = d.speed * dt;
+    var here = G.tileOf(s.grid, u.x, u.y), stepLen = d.speed * dt * G.slow(s.grid, here.tx, here.ty, d.hover, s.data.tuning);
     u.facing = U.angleTo(u.facing, Math.atan2(dy, dx), 8 * dt);
     if (L <= stepLen) { u.x = p.x; u.y = p.y; u.path.shift(); return true; }
     u.x += dx / L * stepLen; u.y += dy / L * stepLen;
@@ -294,7 +350,7 @@ FC.sim = (function () {
   }
   function nudge(s, u, dx, dy) {
     var t = G.tileOf(s.grid, u.x + dx, u.y + dy);
-    if (G.walkable(s.grid, t.tx, t.ty)) { u.x += dx; u.y += dy; }
+    if (G.walkable(s.grid, t.tx, t.ty, s.data.units[u.type].hover)) { u.x += dx; u.y += dy; }
   }
 
   function fire(s, u, t, dt) {
@@ -316,6 +372,7 @@ FC.sim = (function () {
       if (L > st) { p.x += dx / L * st; p.y += dy / L * st; return true; }
       var t = byId(s, p.target);
       if (t && t.hp > 0 && edgeDist(s, p.tx, p.ty, t) < 1.5) damage(s, t, p.damage, p.from);
+      crater(s, p.tx, p.ty);
       s.effects.push({ kind: "burst", team: p.team, x: p.tx, y: p.ty, t: 0, life: .3 });
       return false;
     });
@@ -343,15 +400,52 @@ FC.sim = (function () {
     if (u.rank > was) s.effects.push({ kind: "promote", unit: u.id, team: u.team, rank: u.rank, x: u.x, y: u.y, t: 0, life: 1.2 });
   }
 
+  // ---- terrain scars ----
+  function hashTile(tx, ty) { return ((tx * 73856093) ^ (ty * 19349663)) >>> 0; }
+  function crater(s, x, y) {
+    var g = s.grid, t = G.tileOf(g, x, y);
+    if (G.at(g, t.tx, t.ty) !== G.FREE) return;
+    g.crater[t.ty * g.w + t.tx] = 1 + hashTile(t.tx, t.ty) % 3;     // 1..3: drawn size variant
+  }
+  // Wreck on a free tile; x === null marks the tile without a sprite (building rubble between sprites).
+  function addWreck(s, tx, ty, x, y) {
+    var g = s.grid;
+    if (G.at(g, tx, ty) !== G.FREE || g.wreck[ty * g.w + tx]) return;
+    g.wreck[ty * g.w + tx] = 1;
+    if (x !== null) s.wrecks.push({ id: s.nextId++, kind: "wreck", tx: tx, ty: ty, x: x, y: y, variant: hashTile(tx, ty) % (s.data.wreckVariants || 3) });
+  }
+  function clearScars(s, tx, ty, n) {
+    var g = s.grid;
+    for (var y = ty; y < ty + n; y++) for (var x = tx; x < tx + n; x++) if (G.inside(g, x, y)) { g.crater[y * g.w + x] = 0; g.wreck[y * g.w + x] = 0; }
+    s.wrecks = s.wrecks.filter(function (w) { var t = G.tileOf(g, w.x, w.y); return !(t.tx >= tx && t.tx < tx + n && t.ty >= ty && t.ty < ty + n); });
+  }
+
+  // ---- day and night ----
+  // 1 in full day, 0 in full night. Each cycle: day (fading to dusk at its end), then night (dawn at its end).
+  function daylight(s) {
+    var dn = s.data.tuning.dayNight; if (!dn) return 1;
+    var c = dn.cycle, t = s.time % c, day = c * (1 - dn.night), f = dn.fade;
+    if (t < day - f) return 1;
+    if (t < day) return (day - t) / f;
+    if (t < c - f) return 0;
+    return (t - (c - f)) / f;
+  }
+  function sightMul(s) { var dn = s.data.tuning.dayNight; return dn ? dn.nightSight + (1 - dn.nightSight) * daylight(s) : 1; }
+
   function cleanup(s) {
     s.units = s.units.filter(function (u) {
       if (u.hp > 0) return true;
+      if (s.data.units[u.type].wreck) { var t = G.tileOf(s.grid, u.x, u.y); addWreck(s, t.tx, t.ty, u.x, u.y); }
       s.effects.push({ kind: "explosion", x: u.x, y: u.y, size: s.data.units[u.type].radius, t: 0, life: .6 });
       return false;
     });
     s.buildings = s.buildings.filter(function (b) {
       if (b.hp > 0) return true;
       G.fill(s.grid, b.tx, b.ty, b.size, b.size, G.FREE);
+      for (var ty = b.ty; ty < b.ty + b.size; ty++) for (var tx = b.tx; tx < b.tx + b.size; tx++) {
+        var sprite = (tx - b.tx) % 2 === 0 && (ty - b.ty) % 2 === 0, w = Math.min(2, b.size - (tx - b.tx)), h = Math.min(2, b.size - (ty - b.ty));
+        addWreck(s, tx, ty, sprite ? (tx + w / 2) * s.grid.T : null, (ty + h / 2) * s.grid.T);   // one scrap sprite per 2x2 tiles
+      }
       s.effects.push({ kind: "explosion", x: b.x, y: b.y, size: b.size * s.grid.T / 2, t: 0, life: 1.2 });
       return false;
     });
@@ -363,5 +457,6 @@ FC.sim = (function () {
   }
 
   return { newGame: newGame, addUnit: addUnit, addBuilding: addBuilding, canPlace: canPlace, byId: byId, blocker: blocker,
-           order: order, produce: produce, spot: spot, updatePower: updatePower, cancel: cancel, step: step, lowPower: lowPower, edgeDist: edgeDist, hasBuilt: hasBuilt, damage: damage, gainXp: gainXp };
+           order: order, produce: produce, spot: spot, updatePower: updatePower, cancel: cancel, step: step, lowPower: lowPower, edgeDist: edgeDist, hasBuilt: hasBuilt, damage: damage, gainXp: gainXp,
+           working: working, wouldPower: wouldPower, needsPower: needsPower, areaOf: areaOf, daylight: daylight, sightMul: sightMul, crater: crater, addWreck: addWreck };
 })();

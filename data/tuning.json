@@ -9,5 +9,11 @@
  "edgeScrollPx": 12,
  "scrollSpeed": 900,
  "veterancy": {"_note": "Index = rank. xp: kill value needed for the next rank, as a multiple of the unit's own cost. damage / damageTaken: multipliers. heal: share of max hp regained per second.",
-               "names": ["Recruit", "Veteran", "Elite", "Heroic"], "xp": [1, 2, 4], "damage": [1, 1.2, 1.4, 1.6], "damageTaken": [1, 0.9, 0.8, 0.7], "heal": [0, 0, 0, 0.01]}
+               "names": ["Recruit", "Veteran", "Elite", "Heroic"], "xp": [1, 2, 4], "damage": [1, 1.2, 1.4, 1.6], "damageTaken": [1, 0.9, 0.8, 0.7], "heal": [0, 0, 0, 0.01]},
+ "grid": {"_note": "Power grid, metres. Stations (power > 0: HQ, reactor) power buildings within stationArea. A pylon or relay picks power up from a powered station, pylon or relay within its area and powers buildings within its area. Power fades past maxChain metres of pylon chain from a station; a relay starts the count again.",
+          "stationArea": 12, "pylonArea": 10, "relayArea": 12, "maxChain": 40},
+ "dayNight": {"_note": "cycle: seconds for a full day and night. night: share of the cycle that is night. fade: seconds of dusk / dawn. nightSight: sight multiplier at full night. The match starts at the start of day.",
+              "cycle": 300, "night": 0.4, "fade": 20, "nightSight": 0.6},
+ "scars": {"_note": "Plasma hits leave a crater on their tile; destroyed vehicles leave a wreck on their tile and buildings a wreck over their footprint. Speed multipliers for legged units; hover units ignore craters but cannot cross wrecks. Building over scars clears them.",
+           "craterSlow": 0.6, "wreckSlow": 0.5}
 }

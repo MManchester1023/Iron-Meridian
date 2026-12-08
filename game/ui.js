@@ -138,7 +138,7 @@ FC.ui = (function () {
   function refreshPanel(force) {
     var ids = selectedUnits(), b = selectedBuilding(), team = state.teams[TEAM];
     var key = ids.map(function (id) { var u = S.byId(state, id); return id + (u && u.rank ? "r" + u.rank : ""); }).join(",") + "|" + (b ? b.id + ":" + b.built + ":" + b.queue.map(function (q) { return q.type + Math.floor(q.progress * 20); }).join(",") : "") +
-              "|" + Math.floor(team.credits) + "|" + ui.placing + "|" + state.buildings.length;
+              "|" + Math.floor(team.credits) + "|" + ui.placing + "|" + state.buildings.length + "|" + (b ? b.powered : "");
     if (!force && key === lastKey) return;
     lastKey = key;
     panel.innerHTML = "";
@@ -161,7 +161,7 @@ FC.ui = (function () {
       if (one && one.rank) title.textContent += " (" + D.tuning.veterancy.names[one.rank] + ")";
     } else if (b) {
       var bd = D.buildings[b.type];
-      title.textContent = bd.name + (b.built < 1 ? " (building " + Math.floor(b.built * 100) + "%)" : "");
+      title.textContent = bd.name + (b.built < 1 ? " (building " + Math.floor(b.built * 100) + "%)" : "") + (S.needsPower(state, b) && !b.powered ? " (no power)" : "");
       if (b.built >= 1) (bd.produces || []).forEach(function (u) {
         var d = D.units[u], n = b.queue.filter(function (q) { return q.type === u; }).length, why = S.blocker(state, TEAM, "unit", u);
         var prog = b.queue.length && b.queue[0].type === u ? " " + Math.floor(b.queue[0].progress * 100) + "%" : "";
@@ -180,12 +180,19 @@ FC.ui = (function () {
     refreshPanel(false);
     var t = state.teams[TEAM], low = S.lowPower(state, TEAM);
     top.innerHTML = "<span>Credits <b>" + Math.floor(t.credits) + "</b></span><span class='" + (low ? "low" : "") + "'>Power <b>" +
-      t.powerUse + " / " + t.powerGen + "</b>" + (low ? " LOW" : "") + "</span>" + (ui.msgT > 0 ? "<span class='msg'>" + ui.msg + "</span>" : "");
+      t.powerUse + " / " + t.powerGen + "</b>" + (low ? " LOW" : "") + "</span><span>" + clock() + "</span>" + (ui.msgT > 0 ? "<span class='msg'>" + ui.msg + "</span>" : "");
     ui.msgT -= dt;
     if (state.over) {
       var o = document.getElementById("over");
       o.style.display = "flex"; o.textContent = state.over.winner === TEAM ? "VICTORY" : "DEFEAT";
     }
+  }
+
+  // "Day 1:23" / "Night 0:40": the part of the cycle now and the time left in it.
+  function clock() {
+    var dn = D.tuning.dayNight; if (!dn) return "";
+    var t = state.time % dn.cycle, day = dn.cycle * (1 - dn.night), isDay = t < day, left = Math.ceil((isDay ? day : dn.cycle) - t);
+    return (isDay ? "Day " : "Night ") + "<b>" + Math.floor(left / 60) + ":" + ("0" + left % 60).slice(-2) + "</b>";
   }
 
   return { init: init, update: update, state: ui, pick: pick, command: command, refreshPanel: refreshPanel };
