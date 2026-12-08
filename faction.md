@@ -1,11 +1,11 @@
 # Factions (draft)
 
 Mat's direction (2026-12-07): faction 1 is built from Mat's roster in `units.md` and is all firepower, horsepower and
-explosions. Faction 2 might be alien. Faction 3 is open. Most units should have a matching unit in the other two
+explosions. Faction 2 might be alien. Faction 3 is a rogue-AI robot army (Mat, 2026-12-07). Most units should have a matching unit in the other two
 factions, with a few unique to each, so the sides are roughly equal but play differently. The USA-style faction has
 the best vehicles and the alien faction has the best aircraft. Commander abilities are unique to each faction.
 
-**Everything below the rules is a proposal**: names, rosters, abilities and the third faction. Costs are rough bands
+**Everything below the rules is a proposal**: names, rosters and abilities. Costs are rough bands
 to keep the factions equal, not tuned numbers.
 
 ---
@@ -13,38 +13,38 @@ to keep the factions equal, not tuned numbers.
 ## Balance rules
 1. **Mirrored core.** Every faction has a unit for each *core role* (table below). Units in the same role sit in the
    same cost band and should trade roughly evenly with each other.
-2. **One strength.** Each faction gets better value in one area: Union in vehicles, Veyr in aircraft, Swarm in
-   infantry and ground control. That means more options there and roughly 10-15% more value for the cost, not a
+2. **One strength.** Each faction gets better value in one area: Union in vehicles, Veyr in aircraft, Axiom in
+   infantry and holding ground. That means more options there and roughly 10-15% more value for the cost, not a
    unit that can't be beaten.
 3. **One gap, with a workaround.** Each faction is weak somewhere but never helpless:
    - Union: few aircraft and slow ones. It answers with strong anti-air vehicles.
    - Veyr: fragile ground units. It answers with aircraft and shields.
-   - Swarm: no fighter jets. It answers with the best anti-air infantry and towers.
+   - Axiom: no fighters or bombers. It answers with the best anti-air infantry and towers, and flying drone swarms.
 4. **Unique units:** three per faction, the units that give a faction its character.
 5. **Unique commander:** each faction's General (twist 1) is its own unit with its own four powers.
 6. **The twists play out differently per faction:** power grid, day and night, salvage and terrain scars (see the
    faction sections).
 
 ## Core roles side by side
-| Role | Cost band | **Union** (faction 1) | **Veyr** (faction 2, alien) | **Swarm** (faction 3) |
+| Role | Cost band | **Union** (faction 1) | **Veyr** (faction 2, alien) | **Axiom** (faction 3, rogue AI) |
 |---|---|---|---|---|
-| Builder | $1000 | Builder Rig (tracked) | Shaper (floating) | Seedling (plants itself as the building) |
-| Harvester | $1000 | Crystal Hauler (tracked truck) | Siphon (mines from range with a beam) | Gatherer brood (several small crawlers) |
-| Basic infantry | $200-250 | Exo-Trooper | Thrall | Swarmlings (squad of 5) |
-| Anti-tank / anti-air infantry | $300 | Lancer | Arc Warden | Spitter |
-| Sniper or scout infantry | $600 | Marksman | Seer | Stalker (burrows) |
-| Hero | $1500, 1 at a time | "Breaker" commando | Herald | Broodmother |
-| Fast scout vehicle | $700 | Strike Rover | Skimmer | Runner beast |
-| Support / healer | $600 | Medevac Crawler | Mender orb | Nurse grub |
-| Main battle unit | $900 | Bulldog tank | Hover Tank | Carapace crawler |
-| Heavy unit | $1400 | Strider Mech | Prism Walker | Ravager |
-| Artillery | $1200 | Hammerfall rocket launcher | Lance Spire (mobile, sets up to fire) | Mortar Bloom (roots to fire) |
-| Transport | $1200 | Hauler dropship | Warp Skiff | Burrow Worm (travels underground) |
-| Gunship | $1500 | Hornet gunship | Shard gunship | Spore Cloud (flying swarm) |
+| Builder | $1000 | Builder Rig (tracked) | Shaper (floating) | Assembler (spider bot) |
+| Harvester | $1000 | Crystal Hauler (tracked truck) | Siphon (mines from range with a beam) | Extractor (walking drill) |
+| Basic infantry | $200-250 | Exo-Trooper | Thrall | Sentry Frames (squad of 3) |
+| Anti-tank / anti-air infantry | $300 | Lancer | Arc Warden | Railgunner |
+| Sniper or scout infantry | $600 | Marksman | Seer | Watcher |
+| Hero | $1500, 1 at a time | "Breaker" commando | Herald | Prototype Zero |
+| Fast scout vehicle | $700 | Strike Rover | Skimmer | Skitter (fast spider) |
+| Support / healer | $600 | Medevac Crawler | Mender orb | Repair Spider |
+| Main battle unit | $900 | Bulldog tank | Hover Tank | Arbiter walker tank |
+| Heavy unit | $1400 | Strider Mech | Prism Walker | Titan Frame |
+| Artillery | $1200 | Hammerfall rocket launcher | Lance Spire (mobile, sets up to fire) | Vector Battery (sets up to fire) |
+| Transport | $1200 | Hauler dropship | Warp Skiff | Carrier Crawler |
+| Gunship | $1500 | Hornet gunship | Shard gunship | Drone Swarm (a flying cloud of drones) |
 | Fighter | $1400 | Falcon jet | Wisp interceptor | none (the gap) |
 | Bomber | $2500 | Lancet hypersonic bomber | Harbinger | none (the gap) |
-| Anti-air defence | $600-900 | Flak tower | Pylon of Silence | Spine Tower (the best of the three) |
-| Superweapon | $5000 | Firestorm Silo | Singularity Projector | The Bloom |
+| Anti-air defence | $600-900 | Flak tower | Pylon of Silence | Lattice Tower (the best of the three) |
+| Superweapon | $5000 | Firestorm Silo | Singularity Projector | System Override |
 
 Units this game has already built become Union and Veyr units: the Exo-Trooper and the Strider Mech go to Union, and
 the Hover Tank and the Builder Drone (as the Shaper) go to Veyr. The Crystal Harvester stays a shared stand-in until
@@ -67,7 +67,7 @@ Battle Drone from `units.md`), and the unique units below are all vehicles.
 | Colonel Burton | "Breaker" commando | Demolition charges (timed / remote), knife attack, one at a time |
 | Construction Dozer | Builder Rig | Builds and repairs; *clears craters and wrecks* (terrain scars) |
 | Humvee | Strike Rover | Fast, 5 seats, passengers fire out; TOW upgrade adds anti-air |
-| Ambulance | Medevac Crawler | Heals infantry; cleans nanite plague (the Swarm counter) |
+| Ambulance | Medevac Crawler | Heals infantry; its repair kit also restores vehicles shut down by EMP (the Axiom counter) |
 | Crusader tank | Bulldog tank | Main battle tank, armour upgrade |
 | Paladin tank | Bastion tank | Laser point defence shoots down missiles and bolts |
 | Tomahawk | Hammerfall launcher | Long-range rockets |
@@ -148,62 +148,63 @@ included, and leaves no rubble behind.
 
 ---
 
-## 3. Swarm: a nanite hive (proposal for the open third faction)
-A self-building machine swarm. It isn't a second alien race or another human army, so all three factions feel far
-apart.
+## 3. Axiom: a rogue AI and its robot army
+A war machine that woke up and kept building. It isn't a second alien race or another human army, so all three
+factions feel far apart.
 
-**Look:** chitin-like plates, clustered spheres and spikes, a pulsing glow inside. Rust and dark grey, with team-coloured
-light. Buildings look grown rather than built.
-**Plays:** numbers and attrition. It takes and holds ground, buries itself, and heals.
-**Strength: infantry and holding ground.** Swarmling squads are cheap, Spine Towers are the best static defence, units
-slowly heal themselves, and units can burrow.
-**Gap:** no fighters or bombers, and the heavy units are slower than Union tanks. Its anti-air is on the ground (Spitters,
-Spine Towers, Spore Clouds).
+**Look:** bare metal frames, exposed cables and pistons, spider legs, single glowing camera eyes. Gunmetal and white,
+with team-coloured light. Spider legs and frames are built from cylinders and boxes.
+**Plays:** methodical and hard to wear down. It fights inside its own network, gets its dead back from backups, and
+turns enemy wrecks into its own units.
+**Strength: infantry and holding ground.** Sentry Frame squads are cheap and tough, Lattice Towers are the best static
+defence, and two faction-wide traits make it hard to grind down:
+- **Backups:** when an Axiom unit dies, its backup is stored. A Recompiler can rebuild it for 50% of its cost, keeping
+  its veterancy rank. So veterancy matters most for this faction.
+- **Networked:** units inside Axiom's own power grid area share targeting, with +15% range and fire rate. Outside it
+  they fight at normal strength.
+
+**Gap:** no fighters or bombers, and all its vehicles walk, so it's slower than Union tanks. Its anti-air is
+Railgunners, Lattice Towers and Drone Swarms.
 
 Core units as in the table. Notes:
-- **Swarmlings:** come as a squad of 5. A squad that ranks up grows a sixth member.
-- **Stalker:** burrows (invisible and can't move), and ambushes from underground.
-- **Broodmother:** hero; slowly spawns free Swarmlings nearby.
-- **Seedling:** walks to the site and *becomes* the building, so it's used up. That makes each building cost more but
-  the build is quicker.
-- **Burrow Worm:** a transport that travels underground and comes up anywhere it can reach.
+- **Sentry Frames:** come as a squad of 3. A squad that ranks up adds a fourth frame.
+- **Watcher:** long sight; can plant hidden sensor nodes that see through fog.
+- **Prototype Zero:** hero who can overload one enemy vehicle and take control of it for 20 s.
+- **Assembler:** builder that can also repair other Axiom units.
+- **Arbiter:** main battle unit; a four-legged walker tank that climbs wrecks.
 
 **Unique units:**
-- **Devourer:** eats wrecks (twist 2) to heal itself and nearby units, and spits out a Swarmling for every few wrecks
-  eaten.
-- **Hive Colossus:** a giant walker; the Swarm's answer to the Juggernaut and the Ark. Smaller units it kills come back
-  as Swarmlings.
-- **Mutation:** Swarm units grow when they rank up (veterancy): a Carapace crawler that becomes Elite grows spines that
-  hurt attackers. This applies to the whole faction rather than one unit.
+- **Recompiler:** a mobile repair bay that rebuilds dead units from their backups (above), on the spot.
+- **Assimilator:** takes an enemy wreck (twist 2) and rebuilds it as an Axiom copy of that unit. That makes Axiom the
+  stolen-tech faction.
+- **Mimic:** scans an enemy unit, then takes that unit's weapon and armour until it scans another.
 
 **Twists:**
-- *Power grid:* grown power. Nodes are linked by veins on the ground; veins and nodes heal themselves, but enemies can
-  see them and cut them.
-- *Night:* burrowed units heal faster at night, and Stalkers move underground at night.
-- *Salvage:* the Devourer eats wrecks for healing and Swarmlings. Swarm buildings that are destroyed leave no wreck;
-  they dissolve.
-- *Terrain:* craters become nests where burrowed units are harder to find.
+- *Power grid:* a data grid. Pylons carry power *and* the Networked bonus, so cutting a relay hurts Axiom twice. Relays
+  can be hidden underground; they're cheaper to rebuild, but fragile.
+- *Night:* thermal optics, so Axiom has no night penalty at all. In exchange, none of its units can cloak, ever.
+- *Salvage:* the Assimilator turns wrecks into units; any Axiom unit can collect scrap from a wreck for a small amount
+  of credits.
+- *Terrain:* every Axiom vehicle walks, so wrecks never block them; craters slow them like any legged unit.
 
-**General: the Hive Mind inside a Brood Queen** (a large, slow beast that is both a unit and a mobile factory)
-- *Swarm Call:* a burst of free Swarmlings comes up from underground at a target spot.
-- *Nanite Plague:* a cloud that damages over time; enemies killed by it come back as Swarmlings.
-- *Regrowth:* heals all Swarm units and buildings in a large area.
-- *Tunnel Network:* opens two linked tunnel mouths for a minute, and any unit can go through.
+**General: the Core, inside an Architect** (a large, slow spider that carries the AI's main processor)
+- *Override:* takes permanent control of one enemy vehicle near the Architect.
+- *EMP Storm:* enemy vehicles and buildings in an area shut down for 10 s. Infantry is not affected.
+- *Drone Deployment:* a free Drone Swarm launches from the Architect and lasts 60 s.
+- *Restore Point:* every Axiom unit that died in an area in the last 30 s comes back from its backup.
 
-**Superweapon: The Bloom.** A nanite cloud that slowly eats every building and wreck in the area and turns them into
-Swarm creep. It's slow but hard to stop.
+**Superweapon: System Override.** A pulse that shuts down every enemy unit and building in a large area for 20 s,
+with no power, no firing and no moving, while Axiom units in the area are hit by nothing.
 
 ---
 
 ## Open questions for Mat
-1. Faction names: Union, Veyr and Swarm are placeholders. The current names and themes in design.md (Coalition,
+1. Faction names: Union, Veyr and Axiom are placeholders. The current names and themes in design.md (Coalition,
    Dominion, Swarm) would be replaced by these three if you accept them.
-2. Is the Swarm right for faction 3? If not, the other options I considered:
-   - *Scavenger rebels:* too close to Generals' third faction.
-   - *Rogue AI:* robots whose units can be rebuilt from backups.
+2. Axiom's two traits (Backups and Networked): are both wanted, or is one enough?
 3. Unit names: every name above is a proposal, including the renames of `units.md` units.
 4. Roles to cut for a first version: I'd build Builder, Harvester, basic infantry, anti-tank/anti-air infantry, main
    battle unit, artillery, gunship and fighter for each faction first, then the rest.
 5. Union keeps the Stealth Fighter idea out so aircraft stay Veyr's strength. Is that OK?
 6. Does every faction share the same base buildings (HQ, power, barracks, factory, refinery, airfield, tech lab) with
-   different models, or should some factions differ (for example the Swarm's Brood Queen acting as a mobile factory)?
+   different models, or should some factions differ (for example Axiom's Recompiler acting as a second factory)?
