@@ -23,16 +23,15 @@ set in the future. **Everything here is a first proposal for Mat to accept, chan
 Tech chain: Nexus → Reactor → Trooper Bay and Refinery → Fabricator.
 Weapons: rail hits instantly and draws a beam; plasma fires a travelling bolt.
 
-## Factions: proposal only, nothing built
-Generals has three asymmetric sides. Three possible future versions:
-1. **Coalition**: clean high tech, drones, shields, orbital strikes (the current blue models fit here).
-2. **Dominion**: heavy mechs, plasma, mass armour, propaganda towers turned into "neural relays".
-3. **Swarm**: nanite scavengers. Buildings grow, units self-repair and burrow, cheap and numerous.
+## Factions
+Decided in `faction.md` (Mat, 2026-12-07): **Union** (built from units.md, best vehicles, helicopters), **Veyr**
+(alien, best aircraft) and **Axiom** (rogue-AI robots, infantry and holding ground, the Networked trait). The earlier
+Coalition / Dominion / Swarm proposals are dropped.
 
 ## Decisions (Mat, 2026-12-07)
 | Topic | Decision |
 |---|---|
-| Factions | Three. Names still open; the three themes above are still proposals |
+| Factions | Three: Union, Veyr, Axiom (faction.md); names kept |
 | General's powers / promotions, veterancy, superweapons | Yes, all three |
 | Fog of war | Yes |
 | Enemy AI | Yes, one that builds, harvests and attacks |
@@ -60,4 +59,3 @@ Generals has three asymmetric sides. Three possible future versions:
 - `units.md` (Mat): the USA-style roster (units, abilities, upgrades) to give future twists to. Read it before designing faction rosters.
 
 ## Still open
-- Faction names, and whether the three themes above are the right ones.

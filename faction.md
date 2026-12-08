@@ -1,12 +1,20 @@
-# Factions (draft)
+# Factions
 
 Mat's direction (2026-12-07): faction 1 is built from Mat's roster in `units.md` and is all firepower, horsepower and
 explosions. Faction 2 might be alien. Faction 3 is a rogue-AI robot army (Mat, 2026-12-07). Most units should have a matching unit in the other two
 factions, with a few unique to each, so the sides are roughly equal but play differently. The USA-style faction has
 the best vehicles and the alien faction has the best aircraft. Commander abilities are unique to each faction.
 
-**Everything below the rules is a proposal**: names, rosters and abilities. Costs are rough bands
-to keep the factions equal, not tuned numbers.
+**Decided (Mat, 2026-12-07):** the faction names (Union, Veyr, Axiom) and the unit names stay as written. The first
+roles to build are listed under "Build order" below. Union drops the units.md Stealth Fighter, and its air force is
+helicopters. Buildings follow the same rule as units: mirrored core buildings plus a few unique ones per faction.
+Abilities, numbers and the building names are still proposals. Costs are rough bands to keep the factions equal, not
+tuned numbers.
+
+## Build order (Mat accepted)
+First version, for each faction: Builder, Harvester, basic infantry, anti-tank / anti-air infantry, main battle
+unit, artillery, gunship and fighter (Axiom has no fighter: its Lattice Tower or Railgunner covers that role). Then
+the rest of each roster.
 
 ---
 
@@ -83,7 +91,8 @@ Battle Drone from `units.md`), and the unique units below are all vehicles.
 | Base defence | (none) | Bunker | Infantry garrison; up to 4 troopers fire out | | |
 | Vehicle add-ons | Scout / Battle Drone | Scout / Battle Drone | Scout Drone sees stealthed units; Battle Drone shoots infantry and repairs its host | | Drone Armour |
 
-The units.md Stealth Fighter is dropped: stealth aircraft go to Veyr, so that aircraft stay Veyr's strength.
+The units.md Stealth Fighter is dropped: stealth aircraft go to Veyr, so that aircraft stay Veyr's strength. Union's
+air force is helicopters (Mat): the Hornet gunship and the Hauler dropship.
 
 **Faction upgrades** (researched at the Union tech building, the units.md Strategy Center):
 - **Composite Armour:** +25% hull for the vehicles marked above.
@@ -274,12 +283,33 @@ Railgunners, Lattice Towers and Drone Swarms.
 
 ---
 
-## Open questions for Mat
-1. Faction names: Union, Veyr and Axiom are placeholders. The current names and themes in design.md (Coalition,
-   Dominion, Swarm) would be replaced by these three if you accept them.
-2. Unit names: every name above is a proposal, including the renames of `units.md` units.
-3. Roles to cut for a first version: I'd build Builder, Harvester, basic infantry, anti-tank/anti-air infantry, main
-   battle unit, artillery, gunship and fighter for each faction first, then the rest.
-4. Union keeps the Stealth Fighter idea out so aircraft stay Veyr's strength. Is that OK?
-5. Does every faction share the same base buildings (HQ, power, barracks, factory, refinery, airfield, tech lab) with
-   different models, or should some factions differ (for example Axiom's Node Walker acting as a mobile base)?
+## Buildings (proposal; Mat: same core-plus-unique rule as units)
+Every faction has a building for each core role, with its own look and name. The buildings the game has already built
+become Union's.
+
+| Role | **Union** | **Veyr** | **Axiom** |
+|---|---|---|---|
+| HQ (builds the builder) | Command Nexus (built) | Conclave | Core Node |
+| Power station | Fusion Reactor (built) | Resonance Core | Generator Stack |
+| Grid link | Power Pylon (built) | Resonance Spire (broadcast: twice the area, fragile) | Data Pylon (also carries Networked) |
+| Grid booster | Power Relay (built) | Great Spire | Buried Relay (hidden, fragile) |
+| Infantry | Trooper Bay (built) | Cloning Vat | Frame Foundry |
+| Vehicles | Fabricator (built) | Shaping Forge | Walker Works |
+| Crystal refinery | Crystal Refinery (built) | Siphon Well | Smelter |
+| Aircraft | Helipad | Sky Nest | Drone Hive (gunship swarms only) |
+| Tech and upgrades | War Room (the units.md Strategy Center) | Sanctum | Compute Cluster |
+| Base defence | Bunker | Warden Spire | Sentinel Turret |
+| Anti-air defence | Flak Tower | Pylon of Silence | Lattice Tower |
+| Superweapon | Firestorm Silo | Singularity Projector | System Override |
+
+**Unique buildings:**
+- **Union:**
+  - *Scrapyard:* the Recovery Rig brings wrecks here for credits, and enemy tech is reverse-engineered here.
+  - *Floodlight Tower:* lights up a wide area at night, for both sides.
+- **Veyr:**
+  - *Warp Gate:* units step into one gate and out of any other Veyr gate.
+  - *Psionic Beacon:* at night, shows a wide area around it as if it were day.
+- **Axiom:**
+  - *Uplink Mast:* doubles the Networked area around it but gives no power.
+  - *Recycler Plant:* scrap collected from wrecks by any Axiom unit is worth twice as much once a Recycler Plant
+    exists.
