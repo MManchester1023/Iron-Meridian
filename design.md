@@ -47,8 +47,9 @@ Generals has three asymmetric sides. Three possible future versions:
 2. **Salvage and stolen tech.** Dead units and buildings leave wrecks. Drones recycle them for credits, or haul one to a
    lab to unlock that enemy unit type. *Open:* the share of cost recycled, how long wrecks last, which units can be stolen.
 3. **Power runs through a grid.** Reactors power buildings in range, chained by relay pylons; cut a relay and that part
-   of the base goes dark. The factions could differ (wired, broadcast, grown). *Open:* ranges, and what an unpowered
-   building does (stops, or runs at half speed like low power today).
+   of the base goes dark. The factions could differ (wired, broadcast, grown). *Built:* an unpowered building stops entirely
+   (Mat). Stations (HQ, reactor) also power their own area; chains past `grid.maxChain` need a relay (restarts
+   the count) or another station. *Open:* faction differences.
 4. **A fast-spinning planet.** A day/night cycle every few minutes: sight drops at night, cloaked or burrowing units
    get stronger, solar power fades. *Open:* cycle length, night sight multiplier, who uses solar power.
 5. **The ground keeps scars.** Plasma leaves craters that slow units; walkers can climb wreck piles that hover tanks
