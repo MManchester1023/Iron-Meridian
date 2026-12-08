@@ -114,7 +114,7 @@ The units.md Stealth Fighter is dropped: stealth aircraft go to Veyr, so that ai
 - *Armour Drop:* two Bulldog tanks parachute in near the Marshal.
 - *Fuel-Air Bomb:* one huge blast; it also flattens wrecks and leaves a big crater.
 
-**Superweapon: Firestorm Silo** (a armoured launch silo with a sliding roof). Details proposed:
+**Superweapon: Firestorm Silo** (an armoured launch silo with a sliding roof). Details proposed:
 - **Cost and timer:** $5000, then a 6-minute charge, the same as the other two factions. Both players see the
   countdown once it's built.
 - **Effect:** a missile flies in and splits into twelve warheads over a 25 m circle. Each warhead hits hard where it
