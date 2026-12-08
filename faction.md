@@ -114,14 +114,33 @@ It's the hardest of the three to play well.
 **Gap:** ground units are lighter than the other factions'. Every Veyr unit has a **Phase Shield** that soaks the first
 damage and recharges out of combat, but has less hull behind it.
 
-Core units as in the table. Notes:
-- **Thrall:** cloned soldier with a plasma rifle.
-- **Arc Warden:** a lightning arc that jumps between targets, good against both air and ground.
-- **Seer:** long sight, sees cloaked units, and turns invisible at night.
-- **Herald:** hero who can mind-control one enemy unit for a short time.
-- **Siphon:** harvests from range, so it never has to drive into the crystal field.
-- **Hover Tank:** already built; it ignores craters.
-- **Warp Skiff:** a transport that warps a short distance instead of flying.
+**Full roster** (the units.md style: each unit with its ability and upgrades):
+
+| Role | Veyr unit | What it does | Ability | Upgrade |
+|---|---|---|---|---|
+| Builder | Shaper | Floating builder (the Builder Drone already built). Buildings *grow* from a seed of light | Restore: slowly heals Veyr buildings and units | |
+| Harvester | Siphon | Mines with a beam from 10 m away, so it never drives into the field | Overdraw: mines twice as fast for 20 s, then stalls for 20 s | Wider Beam: mines two crystals at once |
+| Basic infantry | Thrall | Cloned soldier with a plasma rifle | Blink: short teleport, 30 s cooldown | Shield Weave: +50% shield |
+| Anti-tank / anti-air infantry | Arc Warden | A lightning arc that jumps to two more targets, air or ground | Static Field: plants a field that slows vehicles inside it | Chain Amplifier: arc jumps to four targets |
+| Sniper or scout infantry | Seer | Long sight, sees cloaked units, invisible at night (and by day while standing still) | Far Sight: reveals an area anywhere on the map for 8 s | |
+| Hero | Herald | Psionic fighter; one at a time | Dominate: takes control of one enemy unit for 20 s; Psi Storm: damage over time in an area | |
+| Fast scout vehicle | Skimmer | Fast hover bike with a twin needle gun, against infantry | Afterburn: double speed for 5 s | Phase Cloak: invisible while not firing |
+| Support / healer | Mender Orb | A floating orb that recharges shields and heals infantry and vehicles nearby | Shield Burst: refills all nearby shields at once | |
+| Main battle unit | Hover Tank | Already built: twin plasma, ignores craters | Phase Dash: short teleport forward | Shield Weave |
+| Heavy unit | Prism Walker | Tall tripod with a beam that grows stronger the longer it holds one target | Focus: locks the beam on, can't move | Refracting Prism: the beam splits to a second target |
+| Artillery | Lance Spire | Drops its legs and fires a long-range beam that pierces through a line of targets | Deploy / Undeploy | Extended Lens: +30% range |
+| Transport | Warp Skiff | Carries 8 infantry or 2 vehicles. Warps short distances instead of flying | Mass Warp: warps its passengers to any spot a Seer can see | |
+| Gunship | Shard | Crystal-plated gunship with plasma bolts that hit ground and air | Shard Rain: a burst of crystal shrapnel on an area | Crystal Plating: +25% hull |
+| Fighter | Wisp | Cheapest, fastest fighter of the three factions; light plasma, air and ground | Swarm: Wisps near each other fire faster | Shield Weave |
+| Bomber | Harbinger | Heavy bomber that drops a gravity bomb, which crushes and slows everything in the blast | Gravity Bomb | |
+| Anti-air defence | Pylon of Silence | Tower with a long-range anti-air beam; also cloaks nearby buildings at night | | |
+| Base defence | Warden Spire | Ground defence tower with an arc beam (the Arc Warden's weapon, bigger) | | |
+
+**Faction upgrades** (researched at the Veyr tech building, like the units.md Strategy Center):
+- **Shield Weave:** +50% Phase Shield on the units marked above.
+- **Harmonic Engines:** +15% speed for all hover and air units.
+- **Psionic Link:** Seers share their sight with all Veyr aircraft in range, which then see cloaked units too.
+- **Advanced Training:** as in units.md; units gain veterancy twice as fast.
 
 **Unique units (aircraft):**
 - **Ark:** a huge flying carrier that launches and rebuilds Wisp interceptors. It's slow, and the strongest thing in
@@ -143,8 +162,16 @@ Core units as in the table. Notes:
 - *Recall:* warps a group of units back to the Overseer.
 - *Ion Lance:* a beam from orbit that you steer across the ground for a few seconds.
 
-**Superweapon: Singularity Projector.** A small black hole that pulls in and crushes everything nearby, wrecks
-included, and leaves no rubble behind.
+**Superweapon: Singularity Projector** (a tall ring floating over a dark core). Details proposed:
+- **Cost and timer:** $5000, then a 6-minute charge, the same as the other two factions. Both players see the
+  countdown once it's built.
+- **Effect:** opens a small black hole at the target point for 10 s. Everything within 20 m is pulled toward the
+  centre: units slide in, aircraft are dragged down. Anything that reaches the core is destroyed. Buildings don't move
+  but take heavy damage, the most near the centre.
+- **Leaves no trace:** wrecks and craters in the area are swallowed, and the ground comes back clean.
+- **Counterplay:** fast units can drive out of the pull at its edge; Union's Fuel-Air Bomb or Axiom's EMP Storm can't
+  stop it, but spreading out limits the losses. Warning: a ring of light marks the target for 5 s before it opens.
+- **Twist:** at night (twist 4) the pull radius is 25% larger, because the Veyr are strongest at night.
 
 ---
 
@@ -173,7 +200,7 @@ Core units as in the table. Notes:
 
 **Unique units:**
 - **Node Walker:** a walking relay that carries the power grid and the Networked bonus with the army. It's slow and
-  fragile, and an obvious target. (Replaces the Recompiler, which needed Backups.)
+  fragile, and an obvious target. (Replaces the Recompiler; Mat accepted.)
 - **Assimilator:** takes an enemy wreck (twist 2) and rebuilds it as an Axiom copy of that unit. That makes Axiom the
   stolen-tech faction.
 - **Mimic:** scans an enemy unit, then takes that unit's weapon and armour until it scans another.
@@ -191,7 +218,7 @@ Core units as in the table. Notes:
 - *EMP Storm:* enemy vehicles and buildings in an area shut down for 10 s. Infantry is not affected.
 - *Drone Deployment:* a free Drone Swarm launches from the Architect and lasts 60 s.
 - *Network Surge:* for 15 s the Networked bonus doubles, and it reaches every Axiom unit on the map, in the grid or not.
-  (Replaces Restore Point, which needed Backups.)
+  (Replaces Restore Point; Mat accepted.)
 
 **Superweapon: System Override.** A pulse that shuts down every enemy unit and building in a large area for 20 s,
 with no power, no firing and no moving, while Axiom units in the area are hit by nothing.
@@ -201,10 +228,9 @@ with no power, no firing and no moving, while Axiom units in the area are hit by
 ## Open questions for Mat
 1. Faction names: Union, Veyr and Axiom are placeholders. The current names and themes in design.md (Coalition,
    Dominion, Swarm) would be replaced by these three if you accept them.
-2. Axiom: are the Node Walker and Network Surge good replacements for the Backup-based Recompiler and Restore Point?
-3. Unit names: every name above is a proposal, including the renames of `units.md` units.
-4. Roles to cut for a first version: I'd build Builder, Harvester, basic infantry, anti-tank/anti-air infantry, main
+2. Unit names: every name above is a proposal, including the renames of `units.md` units.
+3. Roles to cut for a first version: I'd build Builder, Harvester, basic infantry, anti-tank/anti-air infantry, main
    battle unit, artillery, gunship and fighter for each faction first, then the rest.
-5. Union keeps the Stealth Fighter idea out so aircraft stay Veyr's strength. Is that OK?
-6. Does every faction share the same base buildings (HQ, power, barracks, factory, refinery, airfield, tech lab) with
+4. Union keeps the Stealth Fighter idea out so aircraft stay Veyr's strength. Is that OK?
+5. Does every faction share the same base buildings (HQ, power, barracks, factory, refinery, airfield, tech lab) with
    different models, or should some factions differ (for example Axiom's Node Walker acting as a mobile base)?
