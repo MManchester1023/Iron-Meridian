@@ -142,6 +142,29 @@ def wisp(team):
 
 # ---------------------------------------------------------------- buildings
 
+def overseer(team):
+    """Overseer: floating command disc, broad bone saucer with a domed bridge and glowing rim lights."""
+    T = TEAMS[team]
+    m = Model()
+    z = .9
+    m.ell((0, 0, z), (1.9, 1.9, .3), BONE, tex=PANEL)                     # saucer
+    m.ell((0, 0, z - .12), (1.6, 1.6, .22), BONE_DK, tex=PANEL)           # underside
+    m.ell((0, 0, z - .3), (.8, .8, .16), TEAL, tex=PANEL)
+    m.ell((0, 0, z - .4), (.55, .55, .1), CRYST, tex=GLOW)                # crystal drive
+    m.ell((0, 0, z + .08), (1.5, 1.5, .12), T["trim"], tex=PANEL)         # team band
+    m.ell((0, 0, z + .3), (.85, .85, .38), TEAL, tex=PANEL)               # bridge dome
+    m.ell((.15, 0, z + .5), (.5, .5, .25), CRYST, tex=GLOW)               # glass canopy
+    for k in range(10):
+        a = k * 2 * math.pi / 10
+        m.ell(pt(a, 1.78, z + .02), (.12, .12, .07), T["glow"], tex=GLOW)  # rim lights
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4
+        m.cone(pt(a, 1.3, z + .35), .1, .7, BONE_DK, tex=PANEL)           # spines
+    m.tube((0, 0, z + .6), (0, 0, z + 1.3), .03, TEAL_DK)                  # sensor needle
+    m.ell((0, 0, z + 1.33), (.07, .07, .07), T["glow"], tex=GLOW)
+    return m
+
+
 def base(m, half, h=.2):
     """Low pale ellipsoid base in place of a concrete pad."""
     m.ell((0, 0, h * .3), (half, half, h), BONE_DK, tex=PANEL)
@@ -294,6 +317,6 @@ def skynest(team):
 
 
 UNITS.update({"siphon": siphon, "thrall": thrall, "arcwarden": arcwarden, "lancespire": lancespire,
-              "shard": shard, "wisp": wisp})
+              "shard": shard, "wisp": wisp, "overseer": overseer})
 BUILDINGS.update({"conclave": conclave, "rescore": rescore, "rspire": rspire, "greatspire": greatspire,
                   "vat": vat, "forge": forge, "well": well, "skynest": skynest})

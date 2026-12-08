@@ -154,6 +154,40 @@ def hammerfall(team):
     return m
 
 
+def marshal(team):
+    """Marshal: slow armoured command crawler, boxy hull, command cupola and a tall radar mast."""
+    T = TEAMS[team]
+    m = Model()
+    tracks(m, 0, 3.8, 1.2, h=.7, w=.55)
+    m.box((0, 0, .95), (1.8, 1.0, .38), OLIVE, tex=PANEL)                 # hull
+    m.box((1.85, 0, .9), (.4, .95, .25), OLIVE, tex=PANEL, R=ry(math.radians(25)))   # glacis
+    m.box((-1.9, 0, .9), (.2, .95, .3), OLIVE_DK, tex=PANEL)              # rear plate
+    m.box((0, 0, 1.35), (1.5, .85, .06), T["trim"], tex=PANEL)            # deck stripe
+    m.box((1.05, 0, 1.5), (.6, .6, .12), OLIVE, tex=PANEL)                # command block
+    m.box((1.66, 0, 1.52), (.02, .45, .07), T["glow"], tex=GLOW)          # viewport slit
+    m.box((-.4, 0, 1.55), (.9, .8, .12), OLIVE_DK, tex=PANEL)             # equipment deck
+    m.box((-1.0, 0, 1.45), (.5, .7, .04), HAZARD, tex=STRIPE)
+    for s in (-1, 1):
+        m.box((0, s * 1.1, 1.0), (1.6, .03, .15), OLIVE, tex=PANEL)       # skirt plate
+        m.cyl((-1.6, s * .6, 1.5), .07, .5, BLACK)                        # exhaust stacks
+        m.box((-1.95, s * .8, .5), (.12, .1, .3), STEEL, tex=PANEL)       # stabiliser
+    m.cyl((.7, .35, 1.8), .24, .22, OLIVE_DK, tex=PANEL)                  # cupola
+    m.cyl((.7, .35, 1.94), .2, .06, T["trim"], tex=PANEL)
+    m.box((.92, .35, 1.82), (.03, .15, .05), T["glow"], tex=GLOW)
+    m.layer = "turret"
+    m.cyl((-.6, 0, 1.8), .3, .3, OLIVE_DK, tex=PANEL)                     # mast base
+    m.tube((-.6, 0, 1.9), (-.6, 0, 3.4), .06, STEEL)                      # mast
+    m.box((-.6, 0, 3.0), (.12, .3, .03), BLACK)                           # cross arm
+    m.cyl((-.6, 0, 2.6), .12, .08, T["trim"], tex=PANEL)
+    m.ell((-.35, 0, 3.15), (.1, .45, .4), STEEL, tex=PANEL, R=ry(math.radians(-15)))   # radar dish
+    m.ell((-.2, 0, 3.15), (.04, .08, .08), T["glow"], tex=GLOW)           # feed horn
+    for sy in (-.45, .45):
+        m.tube((-.6, sy, 2.4), (-.6, sy * 1.6, 3.0), .02, BLACK)          # antenna arms
+        m.ell((-.6, sy * 1.6, 3.02), (.04, .04, .04), T["glow"], tex=GLOW)
+    m.ell((-.6, 0, 3.45), (.07, .07, .07), T["glow"], tex=GLOW)           # beacon
+    return m
+
+
 def hornet(team):
     """Hornet: gunship helicopter with rocket pods, nose cannon and a spinning main rotor."""
     T = TEAMS[team]
@@ -288,6 +322,6 @@ def fpvteam(team, n):
     return m
 
 UNITS = {"rig": rig, "hauler": hauler, "lancer": lancer, "bulldog": bulldog,
-         "hammerfall": hammerfall, "hornet": hornet, "falcon": falcon}
+         "hammerfall": hammerfall, "hornet": hornet, "falcon": falcon, "marshal": marshal}
 BUILDINGS = {"helipad": helipad}
 SQUADS = {"fpvteam": (fpvteam, 2)}

@@ -34,7 +34,7 @@ CFLAGS = ["-O2", "-Wall", "-Wextra"]
 # d * 11.25 degrees counter-clockwise from screen-right on the ground plane (8 = away from camera).
 
 # Game JS, concatenated in this order (later files use earlier ones through the FC namespace).
-GAME_JS = ["util.js", "grid.js", "path.js", "sim.js", "fog.js", "ai.js", "render.js", "ui.js", "main.js"]
+GAME_JS = ["util.js", "grid.js", "path.js", "sim.js", "powers.js", "fog.js", "ai.js", "render.js", "ui.js", "main.js"]
 
 
 def compile_rt():
@@ -94,7 +94,7 @@ def build_game(results):
         srcs.append("data:image/png;base64," + base64.b64encode((OUT / f"atlas{i}.png").read_bytes()).decode())
     data = {"ppm": PPM, "elevationDeg": 35, "ndir": NDIR, "atlas": {"pages": srcs, "sheets": index},
             "units": load("units.json"), "buildings": load("buildings.json"), "tuning": load("tuning.json"),
-            "map": load("maps/skirmish.json"), "ai": load("ai.json"), "factions": load("factions.json"), "crystalVariants": CRYSTAL_VARIANTS,
+            "map": load("maps/skirmish.json"), "ai": load("ai.json"), "factions": load("factions.json"), "powers": load("powers.json"), "crystalVariants": CRYSTAL_VARIANTS,
             "wreckVariants": WRECK_VARIANTS}
     js = "\n".join((HERE / "game" / f).read_text(encoding="utf-8") for f in GAME_JS)
     data["build"] = hashlib.sha1((js + json.dumps({k: v for k, v in data.items() if k != "atlas"}, sort_keys=True))

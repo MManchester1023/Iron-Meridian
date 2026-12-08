@@ -153,6 +153,35 @@ def arbiter(team):
     return m
 
 
+def architect(team):
+    """Architect: large slow spider robot, armoured body with a glowing processor core, eight legs."""
+    T = TEAMS[team]
+    m = Model()
+    z = 1.5
+    for i in range(8):
+        a = math.radians(22.5) + i * math.pi / 4
+        c, s = math.cos(a), math.sin(a)
+        m.tube((.8 * c, .8 * s, z), (1.5 * c, 1.5 * s, 2.1), .12, GUNMETAL, tex=PANEL)
+        m.tube((1.5 * c, 1.5 * s, 2.1), (1.95 * c, 1.95 * s, 0), .09, DARK, tex=PANEL)
+        m.ell((1.5 * c, 1.5 * s, 2.1), (.18, .18, .18), DARK, tex=PANEL)
+        m.cyl((1.95 * c, 1.95 * s, .05), .13, .1, BLACK)
+        m.tube((1.35 * c, 1.35 * s, 2.0), (.85 * c, .85 * s, z - .25), .03, CABLE)   # piston
+    m.ell((0, 0, z), (1.0, .95, .4), GUNMETAL, tex=PANEL)                 # body
+    m.box((0, 0, z + .3), (.85, .8, .06), WHITE, tex=PANEL)               # top plate
+    m.box((.95, 0, z + .05), (.15, .6, .25), DARK, tex=PANEL, R=ry(math.radians(20)))
+    m.cyl((0, 0, z - .45), .4, .2, T["glow"], tex=GLOW)                   # belly glow
+    m.layer = "turret"
+    m.cyl((0, 0, z + .5), .5, .3, DARK, tex=PANEL)                        # core housing
+    m.cyl((0, 0, z + .5), .36, .36, CRYS, tex=GLOW)                       # processor core
+    m.ell((0, 0, z + .75), (.3, .3, .2), T["glow"], tex=GLOW)
+    for sy in (-1, 1):
+        m.tube((0, sy * .45, z + .5), (-.5, sy * .8, z + 1.0), .03, CABLE)
+        m.box((-.5, sy * .8, z + 1.05), (.12, .08, .08), T["trim"], tex=PANEL)
+    eye(m, T, (.95, 0, z + .35), .1)
+    m.tube((-.6, 0, z + .3), (-.6, 0, z + 1.2), .03, BLACK)               # antenna
+    return m
+
+
 def vector(team):
     """Vector Battery: walker artillery, long gun barrel tilted up about 35 degrees."""
     T = TEAMS[team]
@@ -421,7 +450,7 @@ def hive(team):
 
 
 UNITS.update({"assembler": assembler, "extractor": extractor, "railgunner": railgunner,
-              "arbiter": arbiter, "vector": vector, "swarm": swarm})
+              "arbiter": arbiter, "vector": vector, "swarm": swarm, "architect": architect})
 BUILDINGS.update({"corenode": corenode, "genstack": genstack, "datapylon": datapylon,
                   "buriedrelay": buriedrelay, "foundry": foundry, "works": works,
                   "smelter": smelter, "hive": hive})

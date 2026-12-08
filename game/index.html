@@ -16,6 +16,12 @@
   #panel button small { display: block; color: #8fb2d8; font-size: 11px; }
   #panel button:hover:not(:disabled) { background: #31405a; }
   #panel button:disabled { opacity: .45; cursor: default; }
+  #powers .title { margin: 10px 0 6px; color: #ffd27a; }
+  #powers .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #powers button { background: #2e2a1e; color: #f4ead0; border: 1px solid #5e5030; padding: 6px 4px; font: inherit; cursor: pointer; text-align: left; }
+  #powers button small { display: block; color: #d8c08f; font-size: 11px; }
+  #powers button.on { border-color: #ffd27a; background: #4a3e1e; }
+  #powers button:disabled { opacity: .45; cursor: default; }
   #help { position: absolute; bottom: 8px; left: 8px; right: 8px; color: #6f7c90; font-size: 11px; }
   #setup { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10,12,16,.92); z-index: 5; }
   #setup .box { background: #1c1f26; border: 1px solid #333a48; padding: 22px 28px; min-width: 300px; }
@@ -33,7 +39,8 @@
 <div id="side">
   <canvas id="minimap" width="224" height="224"></canvas>
   <div id="panel"></div>
-  <div id="help">Left: select / drag box. Right: move, attack, harvest, rally. Arrows or screen edge: scroll. S: stop. F: special ability, then click an enemy. P: pause. Esc: cancel.</div>
+  <div id="powers"></div>
+  <div id="help">Left: select / drag box. Right: move, attack, harvest, rally. Arrows or screen edge: scroll. S: stop. F: special ability, then click an enemy. Z X C V: General's powers (click the target; a line takes two clicks). P: pause. Esc: cancel.</div>
 </div>
 <div id="over"></div>
 <div id="setup"><div class="box">

@@ -1,0 +1,101 @@
+{
+ "_note": "General powers (faction.md). Starting numbers, all guesses. Each is used through its faction's General and only within general.range of it; cooldown s, delay s before it lands, radius m. target: point, line (two clicks), unit (an enemy unit) or self (at the General). Until promotions are decided (Mat) every power is open from the start, on its cooldown.",
+ "barrage": {
+ "name": "Artillery Barrage",
+ "faction": "union",
+ "target": "point",
+ "cooldown": 90,
+ "delay": 3,
+ "radius": 10,
+ "shells": 14,
+ "spread": 4,
+ "damage": 70,
+ "splash": 3
+ },
+ "carpet": {
+ "name": "Carpet Bomb",
+ "faction": "union",
+ "target": "line",
+ "cooldown": 120,
+ "delay": 2,
+ "length": 30,
+ "bombs": 10,
+ "gap": 0.15,
+ "damage": 120,
+ "splash": 3
+ },
+ "armourdrop": {
+ "name": "Armour Drop",
+ "faction": "union",
+ "target": "self",
+ "cooldown": 150,
+ "delay": 3,
+ "unit": "bulldog",
+ "count": 2
+ },
+ "fuelair": {
+ "name": "Fuel-Air Bomb",
+ "faction": "union",
+ "target": "point",
+ "cooldown": 240,
+ "delay": 3,
+ "radius": 9,
+ "damage": 500
+ },
+ "phaseshift": {
+ "name": "Phase Shift",
+ "faction": "veyr",
+ "target": "point",
+ "cooldown": 90,
+ "radius": 7,
+ "duration": 5
+ },
+ "gravitywell": {
+ "name": "Gravity Well",
+ "faction": "veyr",
+ "target": "point",
+ "cooldown": 120,
+ "radius": 10,
+ "duration": 6,
+ "pull": 3
+ },
+ "recall": {
+ "name": "Recall",
+ "faction": "veyr",
+ "target": "point",
+ "cooldown": 120,
+ "radius": 6
+ },
+ "ionlance": {
+ "name": "Ion Lance",
+ "faction": "veyr",
+ "target": "line",
+ "cooldown": 150,
+ "length": 25,
+ "duration": 4,
+ "width": 2,
+ "dps": 150
+ },
+ "override": {
+ "name": "Override",
+ "faction": "axiom",
+ "target": "unit",
+ "cooldown": 180
+ },
+ "empstorm": {
+ "name": "EMP Storm",
+ "faction": "axiom",
+ "target": "point",
+ "cooldown": 150,
+ "radius": 10,
+ "duration": 10
+ },
+ "dronedeploy": {
+ "name": "Drone Deployment",
+ "faction": "axiom",
+ "target": "self",
+ "cooldown": 120,
+ "unit": "swarm",
+ "life": 60
+ }
+}

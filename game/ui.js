@@ -4,13 +4,14 @@
 // queued unit to cancel it). Arrow keys / screen edges / minimap scroll; Esc cancels placement or targeting; S stops; F uses a selected unit's ability (then left click an enemy).
 FC.ui = (function () {
   var R = FC.render, S = FC.sim;
-  var ui = { selected: {}, placing: null, targeting: null, mouseWorld: null, drag: null, mouse: { x: 0, y: 0, inside: false }, keys: {}, msg: "", msgT: 0 };
-  var state, view, canvas, panel, top, D;
+  var ui = { selected: {}, placing: null, targeting: null, mouseWorld: null, drag: null, mouse: { x: 0, y: 0, inside: false }, keys: {}, msg: "", msgT: 0, power: null, powerStart: null };
+  var state, view, canvas, panel, top, powersDiv, D;
+  var POWER_KEYS = ["z", "x", "c", "v"];
   var TEAM = 0;
 
   function init(s, v, cv) {
     state = s; view = v; canvas = cv; D = s.data;
-    panel = document.getElementById("panel"); top = document.getElementById("top");
+    panel = document.getElementById("panel"); top = document.getElementById("top"); powersDiv = document.getElementById("powers");
     canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
     canvas.addEventListener("mousedown", down);
     window.addEventListener("mousemove", move);
@@ -19,7 +20,9 @@ FC.ui = (function () {
     canvas.addEventListener("mouseenter", function () { ui.mouse.inside = true; });
     window.addEventListener("keydown", function (e) {
       ui.keys[e.key.toLowerCase()] = true;
-      if (e.key === "Escape") { ui.placing = null; ui.targeting = null; }
+      if (e.key === "Escape") { ui.placing = null; ui.targeting = null; ui.power = null; ui.powerStart = null; }
+      var pk = POWER_KEYS.indexOf(e.key.toLowerCase());
+      if (pk >= 0 && !e.repeat && FC.powers) { var pl = FC.powers.list(state, TEAM); if (pl[pk]) startPower(pl[pk]); }
       if (e.key.toLowerCase() === "f" && !e.repeat && abilityUnits().length) startTargeting();
       if (e.key.toLowerCase() === "s" && !e.repeat) S.order(state, selectedUnits(), { type: "stop" });
     });
@@ -57,6 +60,7 @@ FC.ui = (function () {
   function down(e) {
     var p = local(e), w = R.toWorld(view, p.x, p.y);
     if (e.button === 0) {
+      if (ui.power) { powerClick(p, w, e.shiftKey); return; }
       if (ui.targeting) {                          // ability: the next left click picks the enemy target
         var tg = pick(p.x, p.y);
         if (tg && tg.kind && tg.team !== TEAM && !tg.ghost) {
@@ -74,7 +78,7 @@ FC.ui = (function () {
       }
       ui.drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y, shift: e.shiftKey };
     } else if (e.button === 2) {
-      if (ui.placing || ui.targeting) { ui.placing = null; ui.targeting = null; return; }
+      if (ui.placing || ui.targeting || ui.power) { ui.placing = null; ui.targeting = null; ui.power = null; ui.powerStart = null; return; }
       command(p, w);
     }
   }
@@ -125,6 +129,49 @@ FC.ui = (function () {
   }
 
   function say(t) { ui.msg = t; ui.msgT = 2.5; }
+
+  // ---- General's powers (game/powers.js): Z X C V or the power buttons, then click the target ----
+  function startPower(id) {
+    var P = FC.powers, p = D.powers[id], why = P.blocked(state, TEAM, id, { x: 0, y: 0, target: -1 });
+    if (why && !/range|Pick|Only enemy/.test(why)) { say(why); return; }
+    if (p.target === "self") { if (P.use(state, TEAM, id, {})) say(p.name); else say(P.blocked(state, TEAM, id, {})); return; }
+    ui.power = id; ui.powerStart = null; ui.placing = null; ui.targeting = null;
+  }
+  function powerClick(p, w, shift) {
+    var P = FC.powers, id = ui.power, pw = D.powers[id], tgt;
+    if (pw.target === "unit") { var t = pick(p.x, p.y); tgt = { target: t && t.kind === "unit" && !t.ghost ? t.id : -1 }; }
+    else if (pw.target === "line" && !ui.powerStart) {
+      var why0 = P.blocked(state, TEAM, id, { x: w.x, y: w.y });
+      if (why0) { say(why0); return; }
+      ui.powerStart = { x: w.x, y: w.y }; return;                 // first click: where the run starts
+    } else if (pw.target === "line") tgt = { x: ui.powerStart.x, y: ui.powerStart.y, x2: w.x, y2: w.y };
+    else tgt = { x: w.x, y: w.y };
+    var why = P.blocked(state, TEAM, id, tgt);
+    if (why) { say(why); if (pw.target === "line") ui.powerStart = null; return; }
+    P.use(state, TEAM, id, tgt); say(pw.name);
+    ui.power = null; ui.powerStart = null;
+  }
+  var lastPowers = "";
+  function refreshPowers() {
+    if (!powersDiv || !FC.powers) return;
+    var P = FC.powers, ids = P.list(state, TEAM), g = P.general(state, TEAM);
+    var key = (g ? 1 : 0) + "|" + ui.power + "|" + !!ui.powerStart + "|" + ids.map(function (id) { return Math.ceil(P.cd(state, TEAM, id)); }).join(",");
+    if (key === lastPowers) return;
+    lastPowers = key;
+    powersDiv.innerHTML = "";
+    if (!ids.length) return;
+    var gt = P.generalType(state, TEAM), title = document.createElement("div"); title.className = "title";
+    title.textContent = D.units[gt].name + (g ? ": powers" : ": not on the field (build at the HQ)");
+    powersDiv.appendChild(title);
+    var row = document.createElement("div"); row.className = "buttons"; powersDiv.appendChild(row);
+    ids.forEach(function (id, i) {
+      var p = D.powers[id], c = Math.ceil(P.cd(state, TEAM, id)), on = ui.power === id;
+      var sub = !g ? "locked" : on ? (p.target === "line" ? (ui.powerStart ? "click the end" : "click the start") : p.target === "unit" ? "click an enemy vehicle" : "click the target") : c ? "recharging " + c + "s" : "ready";
+      var b = button(p.name + " (" + POWER_KEYS[i].toUpperCase() + ")", sub, !!g && !c, "Recharge " + p.cooldown + " s; within " + P.range(state, TEAM) + " m of the General", function () { startPower(id); });
+      if (on) b.className = "on";
+      row.appendChild(b);
+    });
+  }
 
   // Selected own units that have an ability (units.ability), and starting target picking for it.
   function abilityUnits() { return selectedUnits().map(function (id) { return S.byId(state, id); }).filter(function (u) { return D.units[u.type].ability; }); }
@@ -205,6 +252,8 @@ FC.ui = (function () {
     if (ui.targeting && !abilityUnits().length) ui.targeting = null;
     if (ui.placing && !selectedUnits().some(function (id) { return D.units[S.byId(state, id).type].builder; })) ui.placing = null;
     refreshPanel(false);
+    if (ui.power && !FC.powers.general(state, TEAM)) { ui.power = null; ui.powerStart = null; }
+    refreshPowers();
     var t = state.teams[TEAM], low = S.lowPower(state, TEAM);
     top.innerHTML = "<span>Credits <b>" + Math.floor(t.credits) + "</b></span><span class='" + (low ? "low" : "") + "'>Power <b>" +
       t.powerUse + " / " + t.powerGen + "</b>" + (low ? " LOW" : "") + "</span><span>" + clock() + "</span>" + (ui.msgT > 0 ? "<span class='msg'>" + ui.msg + "</span>" : "");

@@ -88,6 +88,9 @@ FC.sim = (function () {
     if (d.faction && d.faction !== s.teams[team].faction) return "Another faction's";
     var req = (d.requires || []).filter(function (r) { return !hasBuilt(s, team, r); });
     if (req.length) return "Needs " + req.map(function (r) { return s.data.buildings[r].name; }).join(", ");
+    if (d.general && s.units.some(function (u) { return u.team === team && u.type === type; }) ||
+        d.general && s.buildings.some(function (b) { return b.team === team && b.queue.some(function (q) { return q.type === type; }); }))
+      return "Only one General at a time";
     if (s.teams[team].credits < d.cost) return "Not enough credits";
     return null;
   }
@@ -108,7 +111,7 @@ FC.sim = (function () {
   function chainBase(s, b) { return isStation(s, b) || gridKind(s, b.type) === "relay" ? 0 : b.chain; }
   function needsPower(s, b) { return (s.data.buildings[b.type].power || 0) < 0; }
   // A building does its job (production, refinery docking) only when finished and powered.
-  function working(s, b) { return b.built >= 1 && b.powered; }
+  function working(s, b) { return b.built >= 1 && b.powered && !(b.stun > 0); }   // stun: EMP Storm
 
   function updatePower(s) {
     var gr = s.data.tuning.grid;
@@ -228,8 +231,9 @@ FC.sim = (function () {
     if (s.over) return;
     s.time += dt;
     updatePower(s);
-    s.buildings.forEach(function (b) { stepBuilding(s, b, dt); });
+    s.buildings.forEach(function (b) { if (b.stun) b.stun = Math.max(0, b.stun - dt); stepBuilding(s, b, dt); });
     s.units.forEach(function (u) { stepUnit(s, u, dt); });
+    if (FC.powers) FC.powers.step(s, dt);
     separate(s);
     stepShots(s, dt);
     s.effects = s.effects.filter(function (e) { e.t += dt; return e.t < e.life; });
@@ -260,12 +264,20 @@ FC.sim = (function () {
     var d = s.data.units[u.type], o = u.order, heal = vet(s).heal[u.rank];
     u.cooldown = Math.max(0, u.cooldown - dt);
     if (u.abilityCd) u.abilityCd = Math.max(0, u.abilityCd - dt);
+    if (u.phase) u.phase = Math.max(0, u.phase - dt);              // Phase Shift: untouchable, can't fire
+    if (u.slowT) u.slowT = Math.max(0, u.slowT - dt);              // Gravity Well: half speed
+    if (u.life !== undefined && (u.life -= dt) <= 0) { u.hp = 0; return; }   // temporary units (Drone Deployment)
+    if (u.stun) { u.stun = Math.max(0, u.stun - dt); return; }      // EMP Storm: shut down
     if (o.type === "ability") { stepAbility(s, u, dt); return; }
     if (heal) u.hp = Math.min(u.maxHp, u.hp + heal * u.maxHp * dt);   // Heroic units repair themselves
     if (o.type === "attack") {
       var t = byId(s, o.target);
-      if (!t || t.hp <= 0 || (o.auto && edgeDist(s, u.x, u.y, t) > d.sight * sightMul(s) * 1.5)) {
+      if (!t || t.hp <= 0 || t.team === u.team || (o.auto && edgeDist(s, u.x, u.y, t) > Math.max(reach(s, u) * 1.5, o.leash || 0))) {
         u.order = o.then || { type: "idle" }; u.order.pathed = false; u.path = []; return;   // attack-move resumes
+      }
+      if (o.auto && t.kind === "building" && (u.recheck = (u.recheck || 0) - dt) <= 0) {   // shooting a building: switch to an enemy unit that turns up
+        u.recheck = .5; var un = spot(s, u);
+        if (un && un.kind === "unit") { o.target = un.id; o.leash = 0; u.path = []; t = un; }
       }
       var td = edgeDist(s, u.x, u.y, t);
       if (td < (d.weapon.minRange || 0)) {           // artillery: too close to fire, back away
@@ -325,11 +337,33 @@ FC.sim = (function () {
     u.order = { type: "idle" };
   }
 
-  // Nearest enemy within the unit's sight (null if none).
+  // How far a unit looks for targets: its own sight, or its weapon range when that is longer (artillery fires on
+  // what the rest of its team can see).
+  function reach(s, u) { var d = s.data.units[u.type]; return Math.max(d.sight * sightMul(s), (d.weapon && d.weapon.range) || 0); }
+
+  // Nearest enemy the unit can hit: within its own sight, or within weapon range if its team sees it (fog on).
+  // Enemy units come before buildings.
   function spot(s, u) {
-    var best = null, bd = s.data.units[u.type].sight * sightMul(s), w = s.data.units[u.type].weapon, min = (w && w.minRange) || 0;
-    enemies(s, u.team).forEach(function (e) { var k = edgeDist(s, u.x, u.y, e); if (k < bd && k >= min && canHit(s, u, e)) { bd = k; best = e; } });
-    return best;
+    var d = s.data.units[u.type], own = d.sight * sightMul(s), far = reach(s, u), min = (d.weapon && d.weapon.minRange) || 0;
+    var best = null, bd = Infinity, bestB = null, bdB = Infinity;
+    enemies(s, u.team).forEach(function (e) {
+      var k = edgeDist(s, u.x, u.y, e);
+      if (k >= far || k < min || !canHit(s, u, e)) return;
+      if (k >= own && !(s.vision && FC.fog && FC.fog.sees(s, u.team, e))) return;
+      if (e.kind === "unit") { if (k < bd) { bd = k; best = e; } }
+      else if (k < bdB) { bdB = k; bestB = e; }
+    });
+    return best || bestB;
+  }
+
+  // A unit shot at while idle, attack-moving or auto-firing at a building turns on the shooter if it can hit it,
+  // wherever the shot came from (a move order is obeyed).
+  function retaliate(s, t, k) {
+    if (t.kind !== "unit" || !k || k.hp <= 0 || k.team === t.team || !s.data.units[t.type].weapon || !canHit(s, t, k)) return;
+    var o = t.order, cur = o.type === "attack" && byId(s, o.target);
+    if (!(o.type === "idle" || o.type === "attackMove" || (o.type === "attack" && o.auto && (!cur || cur.kind === "building")))) return;
+    t.order = { type: "attack", target: k.id, auto: true, leash: edgeDist(s, t.x, t.y, k) + 10, then: o.type === "attackMove" ? o : o.then || null };
+    t.path = [];
   }
 
   function onBuilt(s, b) {
@@ -379,7 +413,7 @@ FC.sim = (function () {
   function follow(s, u, dt) {
     if (!u.path.length) return false;
     var d = s.data.units[u.type], p = u.path[0], dx = p.x - u.x, dy = p.y - u.y, L = Math.hypot(dx, dy);
-    var here = G.tileOf(s.grid, u.x, u.y), stepLen = d.speed * dt * (d.air ? 1 : G.slow(s.grid, here.tx, here.ty, d.hover, s.data.tuning));
+    var here = G.tileOf(s.grid, u.x, u.y), stepLen = d.speed * dt * (d.air ? 1 : G.slow(s.grid, here.tx, here.ty, d.hover, s.data.tuning)) * (u.slowT ? .5 : 1);
     u.facing = U.angleTo(u.facing, Math.atan2(dy, dx), 8 * dt);
     if (L <= stepLen) { u.x = p.x; u.y = p.y; u.path.shift(); return true; }
     u.x += dx / L * stepLen; u.y += dy / L * stepLen;
@@ -407,7 +441,7 @@ FC.sim = (function () {
   function fire(s, u, t, dt) {
     var w = s.data.units[u.type].weapon, want = Math.atan2(t.y - u.y, t.x - u.x);
     u.facing = U.angleTo(u.facing, want, 8 * dt);
-    if (u.cooldown > 0 || Math.abs(Math.atan2(Math.sin(want - u.facing), Math.cos(want - u.facing))) > .3) return;
+    if (u.phase || u.cooldown > 0 || Math.abs(Math.atan2(Math.sin(want - u.facing), Math.cos(want - u.facing))) > .3) return;
     u.cooldown = w.cooldown;
     var dmg = w.damage * vet(s).damage[u.rank], z0 = alt(s, u), z1 = alt(s, t);
     if (w.pierce) pierce(s, u, t, w, dmg);
@@ -460,7 +494,7 @@ FC.sim = (function () {
       p.x = p.tx; p.y = p.ty;
       if (t && t.hp > 0 && edgeDist(s, p.tx, p.ty, t) < 1.5) damage(s, t, p.damage, p.from);
       if (p.splash) enemies(s, p.team).forEach(function (e) {     // splash: half damage to others on the same level
-        if (e !== t && isAir(s, e) === p.air && edgeDist(s, p.tx, p.ty, e) < p.splash) damage(s, e, p.damage / 2, p.from);
+        if (e !== t && isAir(s, e) === p.air && edgeDist(s, p.tx, p.ty, e) < p.splash) damage(s, e, p.full ? p.damage : p.damage / 2, p.from);
       });
       if (!p.air && CRATERS[p.kind]) crater(s, p.tx, p.ty);
       s.effects.push({ kind: "burst", team: p.team, x: p.tx, y: p.ty, z: p.air ? p.z1 : 0, size: p.splash ? p.splash / 2 : 0, t: 0, life: .3 });
@@ -472,11 +506,12 @@ FC.sim = (function () {
   function vet(s) { return s.data.tuning.veterancy; }
 
   function damage(s, t, n, fromId) {
-    if (t.hp <= 0) return;
+    if (t.hp <= 0 || t.phase) return;
     if (t.kind === "unit") n *= vet(s).damageTaken[t.rank];
     t.hp -= n;
-    if (t.hp > 0 || fromId == null) return;
+    if (fromId == null) return;
     var k = byId(s, fromId);
+    if (t.hp > 0) { retaliate(s, t, k); return; }
     if (k && k.kind === "unit" && k.hp > 0 && k.team !== t.team)
       gainXp(s, k, (t.kind === "unit" ? s.data.units[t.type] : s.data.buildings[t.type]).cost);
   }

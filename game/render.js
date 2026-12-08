@@ -96,6 +96,50 @@ FC.render = (function () {
   }
 
   // Power lines between linked grid nodes (own team, or enemy ones in view), drawn at mast height.
+  // General powers that last: Gravity Well (rings closing in), Ion Lance (a beam from the sky), and the
+  // flicker on anything shut down by EMP Storm.
+  function drawFields(ctx, view, s) {
+    (s.fields || []).forEach(function (f) {
+      if (!inView(s, f.x, f.y)) return;
+      var c = toScreen(view, f.x, f.y);
+      if (f.power === "gravitywell") {
+        for (var i = 0; i < 3; i++) {
+          var k = ((f.t * .8 + i / 3) % 1), r = f.r * ppm * (1 - k);
+          ctx.strokeStyle = "rgba(190,120,255," + (.7 * k + .1) + ")"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(c.x, c.y, r, r * sinE, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = "rgba(30,0,50,.6)"; ctx.beginPath(); ctx.ellipse(c.x, c.y, 6, 6 * sinE, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (f.power === "ionlance") {
+        var top = toScreen(view, f.x, f.y, 60);
+        ctx.strokeStyle = "rgba(160,240,255,.35)"; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(c.x, c.y); ctx.stroke();
+        ctx.strokeStyle = "rgba(240,255,255,.95)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(c.x, c.y); ctx.stroke();
+        var gr = f.r * ppm * (1 + .2 * Math.sin(f.t * 30));
+        ctx.fillStyle = "rgba(170,245,255,.55)"; ctx.beginPath(); ctx.ellipse(c.x, c.y, gr, gr * sinE, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+    if (Math.floor(s.time * 8) % 2) return;
+    s.units.concat(s.buildings).forEach(function (e) {
+      if (!e.stun || !seen(s, e) || !inView(s, e.x, e.y)) return;
+      var c = toScreen(view, e.x, e.y, altOf(e) + 1), r = (e.kind === "building" ? e.size * D.tuning.tile / 2 : D.units[e.type].radius) * ppm;
+      ctx.strokeStyle = "rgba(120,200,255,.8)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(c.x, c.y, r, r * sinE, 0, 0, Math.PI * 2); ctx.stroke();
+    });
+  }
+
+  // While picking a power's target: the General's power range, and a Carpet Bomb / Ion Lance line from its start.
+  function drawPowerTarget(ctx, view, s, ui) {
+    if (!ui.power || !FC.powers) return;
+    var g = FC.powers.general(s, PLAYER); if (!g) return;
+    var c = toScreen(view, g.x, g.y), r = FC.powers.range(s, PLAYER) * ppm;
+    ctx.strokeStyle = "rgba(255,210,90,.55)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, r, r * sinE, 0, 0, Math.PI * 2); ctx.stroke();
+    if (ui.powerStart && ui.mouseWorld) {
+      var a = toScreen(view, ui.powerStart.x, ui.powerStart.y), b = toScreen(view, ui.mouseWorld.x, ui.mouseWorld.y);
+      ctx.strokeStyle = "rgba(255,210,90,.8)"; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+
   function drawPowerLines(ctx, view, s) {
     (s.gridLinks || []).forEach(function (l) {
       var a = FC.sim.byId(s, l.a), b = FC.sim.byId(s, l.b);
@@ -215,7 +259,11 @@ FC.render = (function () {
         var sh = toScreen(view, e.x, e.y), sr = D.units[e.type].radius * ppm;
         ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(sh.x, sh.y, sr, sr * sinE, 0, 0, Math.PI * 2); ctx.fill();
       }
-      if (e.kind === "unit") b = drawSprite(ctx, e.type + "_t" + e.team, U.dirIndex(e.facing), p.x, p.y, undefined, unitRow(e));
+      if (e.kind === "unit") {
+        if (e.phase) ctx.globalAlpha = .45;        // Phase Shift: see-through
+        b = drawSprite(ctx, e.type + "_t" + e.team, U.dirIndex(e.facing), p.x, p.y, undefined, unitRow(e));
+        ctx.globalAlpha = 1;
+      }
       else if (e.kind === "building") {
         b = drawSprite(ctx, e.type + "_t" + e.team, 0, p.x, p.y, e.built < 1 ? Math.max(.05, e.built) : undefined);
         if (b && !e.ghost && e.built >= 1 && !e.powered && FC.sim.needsPower(s, e)) dark.push([e, b]);
@@ -264,6 +312,14 @@ FC.render = (function () {
         var pp = toScreen(view, e.x, e.y, 1 + 2 * k), pr = 6 + 14 * k;
         ctx.strokeStyle = "rgba(255,210,74," + (1 - k) + ")"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.ellipse(pp.x, pp.y, pr, pr * sinE, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (e.kind === "ring") {            // power area / warning: a dashed ring that pulses
+        var rc = toScreen(view, e.x, e.y), rr = e.r * ppm, pulse = .55 + .35 * Math.sin(e.t * 10);
+        ctx.strokeStyle = (e.team === PLAYER ? "rgba(140,230,255," : "rgba(255,110,80,") + pulse + ")"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.ellipse(rc.x, rc.y, rr, rr * sinE, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      } else if (e.kind === "line") {            // Carpet Bomb run
+        var l0 = toScreen(view, e.x, e.y), l1 = toScreen(view, e.x2, e.y2);
+        ctx.strokeStyle = e.team === PLAYER ? "rgba(140,230,255,.7)" : "rgba(255,110,80,.7)"; ctx.lineWidth = 2; ctx.setLineDash([8, 5]);
+        ctx.beginPath(); ctx.moveTo(l0.x, l0.y); ctx.lineTo(l1.x, l1.y); ctx.stroke(); ctx.setLineDash([]);
       } else if (e.kind === "marker") {
         var m = toScreen(view, e.x, e.y), mr = 10 * (1 - k) + 2;
         ctx.strokeStyle = "rgba(140,255,140," + (1 - k) + ")"; ctx.lineWidth = 1.5;
@@ -274,6 +330,7 @@ FC.render = (function () {
         ctx.beginPath(); ctx.ellipse(c.x, c.y, r, r * .75, 0, 0, Math.PI * 2); ctx.fill();
       }
     });
+    drawFields(ctx, view, s);
     ctx.lineWidth = 1;
     drawPowerLines(ctx, view, s);
     drawNight(ctx, view, s);
@@ -285,6 +342,7 @@ FC.render = (function () {
       ctx.strokeStyle = u.abilityCd ? "rgba(255,120,90,.35)" : "rgba(255,210,90,.55)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.ellipse(c.x, c.y, a.range * ppm, a.range * ppm * sinE, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     });
+    drawPowerTarget(ctx, view, s, ui);
     bars.forEach(function (q) { if (q[2]) hpBar(ctx, view, q[0], q[1]); if (q[0].rank) chevrons(ctx, q[0], q[1]); });
     dark.forEach(function (q) { noPower(ctx, q[0], q[1]); });
     // build placement ghost
