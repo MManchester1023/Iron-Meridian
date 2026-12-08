@@ -55,6 +55,8 @@ FC.ai = (function () {
 
     // 3. production: harvesters first, then army, saving up for the next building first
     var reserve = A.creditReserve + (next && !unfinished ? D.buildings[next].cost : 0);
+    var GT = FC.powers && FC.powers.generalType(s, team);      // save up for the General once it can be built
+    if (GT && hasRole(s, team, A.generalAfter) && !FC.powers.general(s, team) && !queued(GT)) reserve += D.units[GT].cost;
     var refineries = myBuildings(s, team, "refinery").filter(function (b) { return b.built >= 1; }).length;
     var harvesters = mine(s, team, function (u) { return D.units[u.type].harvester; }).length + queued(HARV);
     myBuildings(s, team).forEach(function (b) {
@@ -62,6 +64,12 @@ FC.ai = (function () {
       var can = D.buildings[b.type].produces || [];
       if (can.indexOf(HARV) >= 0 && harvesters < refineries * A.harvestersPerRefinery) {
         if (S.produce(s, b.id, HARV)) harvesters++;
+        return;
+      }
+      // the General: built at the HQ once a building of role generalAfter is up, before more army
+      var GEN = FC.powers && FC.powers.generalType(s, team);
+      if (GEN && can.indexOf(GEN) >= 0 && hasRole(s, team, A.generalAfter) && !S.blocker(s, team, "unit", GEN)) {
+        if (s.teams[team].credits >= reserve) S.produce(s, b.id, GEN);
         return;
       }
       if (s.teams[team].credits < reserve + 200) return;
@@ -90,8 +98,11 @@ FC.ai = (function () {
       if (best) S.order(s, [u.id], { type: "ability", target: best.id });
     });
 
-    // 4. defence: enemies near any of our buildings pull in the home army
-    var army = mine(s, team, function (u) { return D.units[u.type].weapon; });
+    // 3c. the General: promote, use a power, and keep behind the army
+    if (FC.powers) general(s, ai, A);
+
+    // 4. defence: enemies near any of our buildings pull in the home army (the General is moved in 3c)
+    var army = mine(s, team, function (u) { return D.units[u.type].weapon && !D.units[u.type].general; });
     ai.attacking = ai.attacking.filter(function (id) { return S.byId(s, id); });
     // ranked units (retreatRank and up) that are badly hurt leave the wave and come home,
     // and stay out of waves (still defending) until healed above retreatHp
@@ -126,6 +137,78 @@ FC.ai = (function () {
     // wave units that finished their attack-move with nothing left there go for the next target
     var done = ai.attacking.map(function (id) { return S.byId(s, id); }).filter(function (u) { return u && u.order.type === "idle"; });
     if (done.length) { var t2 = enemyTarget(s, team, done[0]); if (t2) S.order(s, done.map(function (u) { return u.id; }), { type: "attackMove", x: t2.x, y: t2.y }); }
+  }
+
+  function hasRole(s, team, role) { return !role || myBuildings(s, team, role).some(function (b) { return b.built >= 1; }); }
+
+  // ---- the General (game/powers.js) ----
+  // Promotion: points go on the next locked power in the General's list. Powers: at most one per think,
+  // the first unlocked, ready one with a target worth it (powerMinValue). Position: behind the wave
+  // (generalBehind m back toward the base) while a wave is out, else at the rally point; home when hurt.
+  function general(s, ai, A) {
+    var P = FC.powers, team = ai.team, D = s.data, g = P.general(s, team), ids = P.list(s, team);
+    var next = ids.find(function (id) { return !P.unlocked(s, team, id); });
+    if (next) P.unlock(s, team, next);
+    if (!g) return;
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      if (!P.unlocked(s, team, id) || P.cd(s, team, id) > 0) continue;
+      var tgt = powerTarget(s, ai, A, g, id);
+      if (tgt && P.use(s, team, id, tgt)) break;
+    }
+    var dest = ai.rally, wave = ai.attacking.map(function (id) { return S.byId(s, id); }).filter(Boolean);
+    if (g.hp < A.retreatHp * g.maxHp) dest = ai.rally;
+    else if (wave.length) {
+      var cx = 0, cy = 0; wave.forEach(function (u) { cx += u.x; cy += u.y; }); cx /= wave.length; cy /= wave.length;
+      var hq = myBuildings(s, team, "hq")[0] || ai.rally, d = U.dist(cx, cy, hq.x, hq.y) || 1, k = Math.min(1, A.generalBehind / d);
+      dest = { x: cx + (hq.x - cx) * k, y: cy + (hq.y - cy) * k };
+    }
+    if (g.order.type !== "attack" && U.dist(g.x, g.y, dest.x, dest.y) > 8 && !(g.order.type === "move" && g.path.length))
+      S.order(s, [g.id], { type: "move", x: dest.x, y: dest.y });
+  }
+
+  // Where to aim a power, or null if nothing is worth it. Targets come from what the AI's team can see.
+  function powerTarget(s, ai, A, g, id) {
+    var P = FC.powers, team = ai.team, D = s.data, p = D.powers[id], R = P.range(s, team), min = A.powerMinValue;
+    var cost = function (e) { return e.kind === "unit" ? D.units[e.type].cost : D.buildings[e.type].cost || 500; };
+    var foes = s.units.filter(function (u) { return u.team !== team && sees(s, team, u); })
+      .concat(s.buildings.filter(function (b) { return b.team !== team && sees(s, team, b); }));
+    var own = s.units.filter(function (u) { return u.team === team && u !== g; });
+    var inRange = function (e) { return U.dist(g.x, g.y, e.x, e.y) <= R; };
+    // the candidate (an entity from `centres` in range) whose radius holds the most value of `pool` that passes `ok`
+    function best(centres, pool, ok, radius) {
+      var top = null, tv = 0;
+      centres.filter(inRange).forEach(function (c) {
+        var v = 0; pool.forEach(function (e) { if (ok(e) && U.dist(c.x, c.y, e.x, e.y) <= radius) v += cost(e); });
+        if (v > tv) { tv = v; top = c; }
+      });
+      return tv >= min ? top : null;
+    }
+    var ground = function (e) { return !S.isAir(s, e); }, isUnit = function (e) { return e.kind === "unit"; };
+    var vehicle = function (e) { return e.kind === "building" || !P.infantry(s, e); };
+    var hurtOwn = function (u) { return u.hp < .5 * u.maxHp && foes.some(function (e) { return isUnit(e) && U.dist(u.x, u.y, e.x, e.y) < 15; }); };
+    var c;
+    switch (id) {
+      case "barrage": case "fuelair": c = best(foes, foes, ground, p.radius); return c && { x: c.x, y: c.y };
+      case "empstorm": c = best(foes, foes, vehicle, p.radius); return c && { x: c.x, y: c.y };
+      case "gravitywell": c = best(foes.filter(isUnit), foes.filter(isUnit), function () { return true; }, p.radius); return c && { x: c.x, y: c.y };
+      case "carpet": case "ionlance":
+        c = best(foes, foes, ground, p.length / 4);
+        if (!c) return null;
+        var d = U.dist(g.x, g.y, c.x, c.y) || 1, dx = (c.x - g.x) / d, dy = (c.y - g.y) / d, h = Math.min(p.length / 2, d);
+        return { x: c.x - dx * h, y: c.y - dy * h, x2: c.x + dx * (p.length - h), y2: c.y + dy * (p.length - h) };
+      case "override":
+        var o = foes.filter(function (e) { return isUnit(e) && !P.blocked(s, team, id, { target: e.id }); })
+          .sort(function (a, b) { return cost(b) - cost(a); })[0];
+        return o && cost(o) >= A.abilityMinValue ? { target: o.id } : null;
+      case "phaseshift": c = best(own.filter(hurtOwn), own, function () { return true; }, p.radius); return c && { x: c.x, y: c.y };
+      case "recall":
+        c = best(own.filter(function (u) { return u.hp < A.retreatHp * u.maxHp && U.dist(u.x, u.y, g.x, g.y) > 15; }), own,
+                 function (u) { return u.hp < A.retreatHp * u.maxHp; }, p.radius);
+        return c && { x: c.x, y: c.y };
+      default:                                   // self powers (Armour Drop, Drone Deployment): when enemies are near the General
+        return p.target === "self" && foes.some(function (e) { return isUnit(e) && U.dist(g.x, g.y, e.x, e.y) <= R; }) ? {} : null;
+    }
   }
 
   // Next building to put up: the build order item not yet covered, but a reactor first if that

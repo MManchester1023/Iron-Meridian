@@ -1,8 +1,10 @@
 // powers.js - the General on the field (twist 1) and its powers (data/powers.json, faction.md).
 // Each faction's General is one unit (units.general: range and power list), one at a time, built at the HQ.
 // A power is used through the General: its target must lie within general.range of it, and it then
-// recharges for its cooldown. Without a General the powers are locked. Promotions are not built yet
-// (Mat to decide how points are earned and spent), so every power is open from the start.
+// recharges for its cooldown. Without a General the powers can't be used.
+// Promotions (Mat): the first power is unlocked from the start, the rest are locked. Each power used
+// earns promotion points (_promotion.pointsPerUse); points unlock the next power (_promotion.unlockCost,
+// rising). Points and unlocks are kept per team (s.teams[t].promo), so they survive the General.
 // Delayed effects wait in s.strikes; lasting ones (Gravity Well, Ion Lance) in s.fields.
 FC.powers = (function () {
   var S = FC.sim, G = FC.grid, U = FC.util;
@@ -20,6 +22,25 @@ FC.powers = (function () {
   }
   function list(s, team) { var g = generalType(s, team); return g ? s.data.units[g].general.powers.filter(function (id) { return P(s)[id]; }) : []; }
   function cd(s, team, id) { var c = s.teams[team].powerCd; return (c && c[id]) || 0; }
+  function promo(s, team) {
+    var t = s.teams[team];
+    if (!t.promo) { var l = list(s, team), u = {}; if (l.length) u[l[0]] = true; t.promo = { points: 0, unlocked: u }; }
+    return t.promo;
+  }
+  function rules(s) { return P(s)._promotion || { pointsPerUse: 1, unlockCost: [1, 2, 3] }; }
+  function unlocked(s, team, id) { return !!promo(s, team).unlocked[id]; }
+  function points(s, team) { return promo(s, team).points; }
+  // Points to unlock the next locked power (null when all are open).
+  function unlockCost(s, team) {
+    var pr = promo(s, team), n = Object.keys(pr.unlocked).length, c = rules(s).unlockCost;
+    return n >= list(s, team).length ? null : c[Math.min(n - 1, c.length - 1)];
+  }
+  function unlock(s, team, id) {
+    var pr = promo(s, team), c = unlockCost(s, team);
+    if (list(s, team).indexOf(id) < 0 || pr.unlocked[id] || c === null || pr.points < c) return false;
+    pr.points -= c; pr.unlocked[id] = true;
+    return true;
+  }
   function range(s, team) { var g = generalType(s, team); return g ? s.data.units[g].general.range : 0; }
 
   // Infantry: foot soldiers (not vehicles) for Override and EMP Storm.
@@ -29,6 +50,7 @@ FC.powers = (function () {
   function blocked(s, team, id, tgt) {
     var p = P(s)[id], g = general(s, team);
     if (!p || list(s, team).indexOf(id) < 0) return "Not your General's power";
+    if (!unlocked(s, team, id)) return p.name + " is locked: promote your General";
     if (!g) return "Needs your General on the field";
     if (cd(s, team, id) > 0) return p.name + " is recharging";
     var r = range(s, team);
@@ -49,6 +71,7 @@ FC.powers = (function () {
     var p = P(s)[id], g = general(s, team);
     s.teams[team].powerCd = s.teams[team].powerCd || {};
     s.teams[team].powerCd[id] = p.cooldown;
+    promo(s, team).points += rules(s).pointsPerUse;
     s.strikes = s.strikes || []; s.fields = s.fields || [];
     var x = tgt.x, y = tgt.y, x2 = tgt.x2, y2 = tgt.y2;
     if (p.target === "line") {
@@ -193,5 +216,6 @@ FC.powers = (function () {
     });
   }
 
-  return { generalType: generalType, general: general, list: list, cd: cd, range: range, blocked: blocked, use: use, step: step, infantry: infantry };
+  return { generalType: generalType, general: general, list: list, cd: cd, range: range, blocked: blocked, use: use, step: step, infantry: infantry,
+           unlocked: unlocked, points: points, unlockCost: unlockCost, unlock: unlock };
 })();

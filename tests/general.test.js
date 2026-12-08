@@ -22,11 +22,12 @@ function test(name, fn) {
   catch (e) { failures++; console.log("FAIL  " + name + "\n      " + String(e.stack || e.message).split("\n").slice(0, 4).join("\n      ")); }
 }
 function run(s, secs) { for (let i = 0; i < Math.round(secs / DT); i++) S.step(s, DT); }
-function blank(f0, f1) {
+function blank(f0, f1, fresh) {
   const map = { w: 60, h: 60, seed: 1, crystals: [], rocks: [], start: [{ team: 0, buildings: [], units: [] }, { team: 1, buildings: [], units: [] }] };
   const s = S.newGame(Object.assign({}, BASE, { map: map }), { factions: [f0 || "union", f1 || "union"] });
   S.addBuilding(s, S.typeFor(s, 1, "building", "hq"), 1, 55, 55, true);
   S.addBuilding(s, S.typeFor(s, 0, "building", "hq"), 0, 1, 55, true);
+  if (!fresh) [0, 1].forEach(t => { const u = {}; P.list(s, t).forEach(id => (u[id] = true)); s.teams[t].promo = { points: 0, unlocked: u }; });   // all powers open
   return s;
 }
 const passive = u => { u.cooldown = 1e9; u.order = { type: "move" }; return u; };   // a target that neither shoots nor moves
@@ -143,6 +144,21 @@ test("Drone Deployment launches a Swarm that lasts its life", () => {
   assert.strictEqual(s.units.filter(u => u.type === "swarm" && u.team === 0).length, 1);
   run(s, BASE.powers.dronedeploy.life + 1);
   assert.strictEqual(s.units.filter(u => u.type === "swarm").length, 0);
+});
+
+test("promotion: first power open, the rest locked; uses earn points that unlock the rest", () => {
+  const s = blank("union", "union", true); S.addUnit(s, "marshal", 0, 20, 30);
+  const ids = P.list(s, 0), R = BASE.powers._promotion;
+  assert.ok(P.unlocked(s, 0, ids[0]));
+  ids.slice(1).forEach(id => assert.ok(/locked/.test(P.blocked(s, 0, id, { x: 30, y: 30 }))));
+  assert.strictEqual(P.unlockCost(s, 0), R.unlockCost[0]);
+  assert.ok(!P.unlock(s, 0, ids[1]), "no points yet");
+  assert.ok(P.use(s, 0, ids[0], { x: 40, y: 30 }));
+  assert.strictEqual(P.points(s, 0), R.pointsPerUse);
+  assert.ok(P.unlock(s, 0, ids[1]));
+  assert.strictEqual(P.points(s, 0), R.pointsPerUse - R.unlockCost[0]);
+  assert.strictEqual(P.blocked(s, 0, ids[1], { x: 40, y: 30 }), null);
+  assert.strictEqual(P.unlockCost(s, 0), R.unlockCost[1]);
 });
 
 if (failures) { console.log(failures + " failed"); process.exit(1); } else console.log("all passed");

@@ -1,5 +1,5 @@
 {
- "_note": "Enemy AI starting values; buildOrder lists building roles (data/buildings.json role), all guesses until a playtest. Times in seconds, distances in metres. abilityMinValue: the least cost of an enemy unit worth a unit ability (FPV Strike).",
+ "_note": "Enemy AI starting values; buildOrder lists building roles (data/buildings.json role), all guesses until a playtest. Times in seconds, distances in metres. abilityMinValue: the least cost of an enemy unit worth a unit ability (FPV Strike). generalAfter: building role the AI waits for before building its General at the HQ; generalBehind: m the General keeps behind a wave, toward the base; powerMinValue: the least enemy value (cost) in a power's area worth using it (own value for Phase Shift / Recall). The AI promotes its General in power-list order as soon as it has the points.",
  "thinkEvery": 1.0,
  "buildOrder": ["power", "barracks", "refinery", "power", "factory", "barracks", "power", "refinery", "power", "airfield", "power"],
  "buildingGap": 1,
@@ -16,5 +16,8 @@
  "defendRadius": 28,
  "abilityMinValue": 500,
  "retreatRank": 1,
- "retreatHp": 0.35
+ "retreatHp": 0.35,
+ "generalAfter": "factory",
+ "generalBehind": 12,
+ "powerMinValue": 1200
 }

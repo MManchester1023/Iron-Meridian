@@ -132,7 +132,13 @@ FC.ui = (function () {
 
   // ---- General's powers (game/powers.js): Z X C V or the power buttons, then click the target ----
   function startPower(id) {
-    var P = FC.powers, p = D.powers[id], why = P.blocked(state, TEAM, id, { x: 0, y: 0, target: -1 });
+    var P = FC.powers, p = D.powers[id];
+    if (!P.unlocked(state, TEAM, id)) {                // locked: promote the General if there are points for it
+      var cost = P.unlockCost(state, TEAM);
+      if (P.unlock(state, TEAM, id)) say(p.name + " unlocked"); else say(p.name + " is locked: needs " + cost + " promotion point" + (cost === 1 ? "" : "s") + " (earned by using powers)");
+      return;
+    }
+    var why = P.blocked(state, TEAM, id, { x: 0, y: 0, target: -1 });
     if (why && !/range|Pick|Only enemy/.test(why)) { say(why); return; }
     if (p.target === "self") { if (P.use(state, TEAM, id, {})) say(p.name); else say(P.blocked(state, TEAM, id, {})); return; }
     ui.power = id; ui.powerStart = null; ui.placing = null; ui.targeting = null;
@@ -155,18 +161,24 @@ FC.ui = (function () {
   function refreshPowers() {
     if (!powersDiv || !FC.powers) return;
     var P = FC.powers, ids = P.list(state, TEAM), g = P.general(state, TEAM);
-    var key = (g ? 1 : 0) + "|" + ui.power + "|" + !!ui.powerStart + "|" + ids.map(function (id) { return Math.ceil(P.cd(state, TEAM, id)); }).join(",");
+    var key = (g ? 1 : 0) + "|" + P.points(state, TEAM) + "|" + ids.filter(function (id) { return P.unlocked(state, TEAM, id); }).join(",") + "|" + ui.power + "|" + !!ui.powerStart + "|" + ids.map(function (id) { return Math.ceil(P.cd(state, TEAM, id)); }).join(",");
     if (key === lastPowers) return;
     lastPowers = key;
     powersDiv.innerHTML = "";
     if (!ids.length) return;
     var gt = P.generalType(state, TEAM), title = document.createElement("div"); title.className = "title";
-    title.textContent = D.units[gt].name + (g ? ": powers" : ": not on the field (build at the HQ)");
+    var pts = P.points(state, TEAM), cost = P.unlockCost(state, TEAM);
+    title.textContent = D.units[gt].name + (g ? ": powers" : ": not on the field (build at the HQ)") + " · promotion points " + pts;
     powersDiv.appendChild(title);
     var row = document.createElement("div"); row.className = "buttons"; powersDiv.appendChild(row);
     ids.forEach(function (id, i) {
       var p = D.powers[id], c = Math.ceil(P.cd(state, TEAM, id)), on = ui.power === id;
-      var sub = !g ? "locked" : on ? (p.target === "line" ? (ui.powerStart ? "click the end" : "click the start") : p.target === "unit" ? "click an enemy vehicle" : "click the target") : c ? "recharging " + c + "s" : "ready";
+      if (!P.unlocked(state, TEAM, id)) {
+        var lb = button(p.name + " (" + POWER_KEYS[i].toUpperCase() + ")", "locked: promote for " + cost + " pt" + (cost === 1 ? "" : "s"), pts >= cost,
+                        "Promotion points are earned by using powers", function () { startPower(id); });
+        row.appendChild(lb); return;
+      }
+      var sub = !g ? "no General" : on ? (p.target === "line" ? (ui.powerStart ? "click the end" : "click the start") : p.target === "unit" ? "click an enemy vehicle" : "click the target") : c ? "recharging " + c + "s" : "ready";
       var b = button(p.name + " (" + POWER_KEYS[i].toUpperCase() + ")", sub, !!g && !c, "Recharge " + p.cooldown + " s; within " + P.range(state, TEAM) + " m of the General", function () { startPower(id); });
       if (on) b.className = "on";
       row.appendChild(b);

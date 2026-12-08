@@ -1,5 +1,13 @@
 {
- "_note": "General powers (faction.md). Starting numbers, all guesses. Each is used through its faction's General and only within general.range of it; cooldown s, delay s before it lands, radius m. target: point, line (two clicks), unit (an enemy unit) or self (at the General). Until promotions are decided (Mat) every power is open from the start, on its cooldown.",
+ "_note": "General powers (faction.md). Starting numbers, all guesses. Each is used through its faction's General and only within general.range of it; cooldown s, delay s before it lands, radius m. target: point, line (two clicks), unit (an enemy unit) or self (at the General). Promotions (Mat): a General starts with its first power unlocked and the rest locked; every power use earns promotion.pointsPerUse points, and unlocking the next power costs promotion.unlockCost[n] (n = powers unlocked so far after the first). Points and unlocks belong to the team, so they stay if the General dies.",
+ "_promotion": {
+ "pointsPerUse": 1,
+ "unlockCost": [
+  1,
+  2,
+  3
+ ]
+ },
  "barrage": {
  "name": "Artillery Barrage",
  "faction": "union",

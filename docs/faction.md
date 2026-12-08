@@ -29,7 +29,7 @@ the rest of each roster.
    - Veyr: fragile ground units. It answers with aircraft and shields.
    - Axiom: no fighters or bombers. It answers with the best anti-air infantry and towers, and flying drone swarms.
 4. **Unique units:** three per faction, the units that give a faction its character.
-5. **Unique commander:** each faction's General (twist 1) is its own unit with its own four powers. *Built (2026-12-07):* the three Generals and all powers but Network Surge, numbers in data/powers.json; promotions not yet.
+5. **Unique commander:** each faction's General (twist 1) is its own unit with its own four powers. *Built (2026-12-07):* the three Generals and all powers but Network Surge, numbers in data/powers.json. Promotions (Mat): the first power starts unlocked, each power use earns a point, points unlock the other three.
 6. **The twists play out differently per faction:** power grid, day and night, salvage and terrain scars (see the
    faction sections).
 
