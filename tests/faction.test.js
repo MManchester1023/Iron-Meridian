@@ -171,6 +171,23 @@ test("FPV Strike can hit aircraft; units without an ability ignore the order", (
   assert.ok(h.hp < h.maxHp, "hornet hit");
 });
 
+test("AI: an idle enemy FPV Team strikes a Bulldog it can see in range, not a trooper", () => {
+  const s = blank(), ai = FC.ai.create(s, 1), ft = add(s, "fpvteam", 1, 30, 10);
+  const tr = add(s, "trooper", 0, 26, 10); tr.cooldown = 1e9;
+  ft.cooldown = 1e9;                                              // rifles off: only the drone does damage
+  run(s, 3, ai);
+  assert.ok(!ft.abilityCd, "no strike on a trooper (below abilityMinValue)");
+  const tank = FC.sim.addUnit(s, "bulldog", 0, ft.x - 30, ft.y); tank.cooldown = 1e9; tank.order = { type: "move" };   // 30 m: in range
+  for (let i = 0; i < 30 * 20 && tank.hp === tank.maxHp; i++) { FC.ai.step(s, ai, DT); FC.sim.step(s, DT); ft.cooldown = 1e9; }
+  assert.ok(tank.hp < tank.maxHp && ft.abilityCd > 0, "struck the tank: hp " + tank.hp);
+});
+
+test("AI as Union trains FPV Teams", () => {
+  const s = FC.sim.newGame(BASE, { factions: ["union", "union"] }), ai = FC.ai.create(s, 1);
+  run(s, 300, ai);
+  assert.ok(s.units.some(u => u.team === 1 && u.type === "fpvteam"), "an FPV Team by 5 min");
+});
+
 FACTIONS.forEach(f => test("AI as " + f + ": in 4 min builds power, barracks, refinery and factory, keeps a harvester and an army", () => {
   const s = FC.sim.newGame(BASE, { factions: ["union", f] }), ai = FC.ai.create(s, 1);
   run(s, 240, ai);

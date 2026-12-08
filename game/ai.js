@@ -79,6 +79,17 @@ FC.ai = (function () {
     mine(s, team, function (u) { return D.units[u.type].harvester && u.order.type === "idle"; })
       .forEach(function (u) { S.order(s, [u.id], { type: "harvest", crystal: null }); });
 
+    // 3b. abilities: a unit whose ability is ready uses it on the most costly enemy unit it can see
+    // within range (worth at least abilityMinValue), then goes back to what it was doing
+    mine(s, team, function (u) { return D.units[u.type].ability && !u.abilityCd && u.order.type !== "ability"; }).forEach(function (u) {
+      var a = D.units[u.type].ability, best = null, bv = A.abilityMinValue || 0;
+      s.units.forEach(function (e) {
+        if (e.team === team || !sees(s, team, e) || !S.canUse(s, u, e) || S.edgeDist(s, u.x, u.y, e) > a.range) return;
+        var v = D.units[e.type].cost; if (v >= bv) { bv = v; best = e; }
+      });
+      if (best) S.order(s, [u.id], { type: "ability", target: best.id });
+    });
+
     // 4. defence: enemies near any of our buildings pull in the home army
     var army = mine(s, team, function (u) { return D.units[u.type].weapon; });
     ai.attacking = ai.attacking.filter(function (id) { return S.byId(s, id); });
@@ -93,7 +104,7 @@ FC.ai = (function () {
     var home = army.filter(function (u) { return ai.attacking.indexOf(u.id) < 0; });
     var threat = intruder(s, team, A.defendRadius);
     if (threat) {
-      S.order(s, home.filter(function (u) { return u.order.type !== "attack"; }).map(function (u) { return u.id; }), { type: "attack", target: threat.id });
+      S.order(s, home.filter(function (u) { return u.order.type !== "attack" && u.order.type !== "ability"; }).map(function (u) { return u.id; }), { type: "attack", target: threat.id });
       return;
     }
     // idle home units wait at the rally point
@@ -102,7 +113,7 @@ FC.ai = (function () {
 
     // 5. attack waves
     var size = Math.min(A.waveMax, A.waveSize + ai.wave * A.waveGrow);
-    var fit = home.filter(function (u) { return !hurt(u); });
+    var fit = home.filter(function (u) { return !hurt(u) && u.order.type !== "ability"; });
     if (s.time >= A.firstWaveAt && fit.length >= size) {
       var target = enemyTarget(s, team, base);
       if (target) {
